@@ -12,4 +12,6 @@ RUN pnpm exec turbo run build --filter=@ledger-hq/web
 FROM caddy:2.11.4-alpine
 COPY --from=build /repo/apps/web/dist /srv
 COPY docker/Caddyfile /etc/caddy/Caddyfile
+# Imported by both docker/Caddyfile and docker/Caddyfile.lan.
+COPY docker/app.caddy /etc/caddy/app.caddy
 EXPOSE 8080

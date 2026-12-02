@@ -1,15 +1,28 @@
 # Operations runbook
 
 Ledger HQ runs as three containers (`postgres`, `api`, `web`) behind Caddy,
-reachable only over Tailscale. This document is the practice owner's (or
-whoever administers the box's) reference for running it day to day.
+on a machine in the office, reachable **only from the office LAN** over
+HTTPS. This document is the practice owner's (or whoever administers the
+box's) reference for running it day to day. Preparing the host itself —
+router, operating system, disk encryption, firewall, battery — is covered by
+[`docs/deployment-plan.md`](deployment-plan.md).
+
+The LAN deployment is the base `docker-compose.yml` plus
+`docker-compose.lan.yml`, which publishes Caddy on `${LAN_IP}:80` and
+`${LAN_IP}:443` (never on every interface) and serves TLS from Caddy's own
+internal CA (`docker/Caddyfile.lan`). Both Caddyfiles import the same
+`docker/app.caddy`, so routing and the CSP are identical in either mode.
 
 ## First-time setup
+
+Deploy from a tag, never from a branch:
 
 ```bash
 git clone <repo-url> ledger-hq
 cd ledger-hq
+git checkout v1.0.0
 cp .env.example .env
+chmod 600 .env
 ```
 
 Edit `.env` and fill in real values:
@@ -24,28 +37,39 @@ Edit `.env` and fill in real values:
   e.g. `/var/backups/ledger-hq`.
 - `BACKUP_REMOTE` — an `rclone` remote (`rclone config` first), e.g.
   `remote:ledger-hq`.
+- `LAN_IP` — the address the router's DHCP reservation gives this machine,
+  e.g. `192.168.1.50`. Uncomment it.
+- `LAN_HOSTNAME` — optional, defaults to `ledger.internal`; only useful if
+  the router serves local DNS for it.
+- `COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml` — uncomment it.
+  Every `docker compose` command on this host, `docker/backup.sh`'s
+  included, then applies the LAN override without extra flags. Without it
+  the stack comes up on `127.0.0.1:8080` only, unreachable from any other
+  device.
 
-Bring the stack up:
+Bring the stack up and export the root of Caddy's internal CA:
 
 ```bash
 docker compose up -d --build
-curl -s localhost:8080/api/v1/health   # {"status":"ok"}
+docker compose cp web:/data/caddy/pki/authorities/local/root.crt ./ledger-ca.crt
+curl --cacert ledger-ca.crt https://ledger.internal/api/v1/health   # {"status":"ok"}
+# or, without local DNS:
+curl --cacert ledger-ca.crt https://192.168.1.50/api/v1/health
 ```
 
-Expose it over Tailscale:
+Install `ledger-ca.crt` as a trusted root on every device that will open the
+app (per-platform steps in `docs/deployment-plan.md`, phase 4). The browser
+must show a valid certificate, which is what makes WebCrypto and the service
+worker (needed for offline use and the vault) available. A plain `http://`
+origin will not register a service worker at all, and Caddy redirects port
+80 to HTTPS for that reason.
 
-```bash
-tailscale serve --bg --https=443 http://127.0.0.1:8080
-tailscale serve status
-```
+The CA's keys live in the `caddy-data` volume. Never delete it: a new volume
+means a new CA, and the new root has to be installed on every device again.
+The root is valid for 10 years; Caddy renews the intermediate and leaf
+certificates on its own.
 
-The status output should show `https://<machine>.<tailnet>.ts.net` proxying to
-`127.0.0.1:8080`. Open that URL on the phone with Tailscale connected — the
-browser must show a valid certificate, which is what makes WebCrypto and the
-service worker (needed for offline use and the vault) available. A plain
-`http://` origin will not register a service worker at all.
-
-Then, in the browser at that URL:
+Then, in the browser at `https://ledger.internal` (or `https://<LAN_IP>`):
 
 1. Create the account (this is the one-time bootstrap — there is exactly one
    user in this system).
@@ -54,13 +78,14 @@ Then, in the browser at that URL:
    recovery code makes the vault permanently unrecoverable — there is no
    password-reset flow, by design.
 
-Schedule the nightly backup:
+Schedule the nightly backup at 03:30, after the API's own billing and
+obligation jobs at 03:00 have finished:
 
 ```bash
 chmod +x docker/backup.sh
 crontab -e
 # add:
-0 3 * * * /path/to/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1
+30 3 * * * /path/to/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1
 ```
 
 ## Daily operation
@@ -73,13 +98,13 @@ crontab -e
   the browser's own `navigator.onLine` state and the `online`/`offline`
   window events (`apps/web/src/shell/useOnlineStatus.ts`) — there is no
   periodic health check behind it. That means it reflects whether the
-  device's network interface is up at all, not whether Tailscale or the API
-  is actually reachable: a phone with working Wi-Fi but a disconnected
-  Tailscale session will *not* show this banner, because the OS still
+  device's network interface is up at all, not whether the server is
+  actually reachable: a phone on mobile data, or on a Wi-Fi network other
+  than the office's, will *not* show this banner, because the OS still
   considers itself online. If the app looks stuck (spinners, stale data)
-  without the banner appearing, check the Tailscale connection on the phone
-  first (Settings → Tailscale), then `tailscale serve status` on the host,
-  then `docker compose ps` for a crashed container. The banner appearing at
+  without the banner appearing, check first that the device is on the
+  office network, then `docker compose ps` on the host for a crashed
+  container. The banner appearing at
   all means the device itself has no network connection — a phone/Wi-Fi
   problem, not something to debug on the server.
 - **Health report**: `GET /api/v1/system/health-report` (behind login) returns
@@ -90,9 +115,15 @@ crontab -e
 
 ## Update
 
+Updates are deployed from tags, after the change is merged to `master`
+with CI green and tagged there (`git tag v1.x.y && git push --tags`):
+
 ```bash
-git pull
+cd /path/to/ledger-hq
+./docker/backup.sh                    # a backup before any change
+git fetch --tags && git checkout v1.x.y
 docker compose up -d --build
+curl --cacert ledger-ca.crt https://ledger.internal/api/v1/health
 ```
 
 Database migrations run automatically at API container startup
@@ -273,6 +304,22 @@ a database where `unaccent` is installed needs no extra step — but restoring
 where it is absent fails at the configuration, not at the first query. Check
 for it the same way you check for `btree_gist`.
 
+## Alternative: Tailscale instead of the LAN
+
+The base `docker-compose.yml` on its own (no `COMPOSE_FILE` in `.env`)
+publishes Caddy on `127.0.0.1:8080` only, plain HTTP, for a TLS-terminating
+proxy on the same host. That is the original Tailscale setup from the
+design specification (§11):
+
+```bash
+docker compose up -d --build
+tailscale serve --bg --https=443 http://127.0.0.1:8080
+tailscale serve status   # https://<machine>.<tailnet>.ts.net → 127.0.0.1:8080
+```
+
+It needs no CA on the devices (Tailscale's certificate is publicly
+trusted), but every device needs the Tailscale client connected.
+
 ## What is stored where
 
 | What | Where | Notes |
@@ -282,6 +329,7 @@ for it the same way you check for `btree_gist`.
 | Nightly encrypted dumps | `${BACKUP_LOCAL_DIR}` on this host | Pruned after 30 days by `docker/backup.sh`. Encrypted with `age`; useless without the private key. |
 | Offsite copy of dumps | `${BACKUP_REMOTE}` (an `rclone` remote) | Same encrypted files, copied off this host in case it is lost entirely. |
 | `age` private key | **Paper only, stored off-site** | Never written to disk on this host or any backup target. Without it, no dump — local or offsite — can be decrypted. |
+| Caddy's internal CA | `caddy-data` Docker volume, on this host (LAN deployment only) | Its root is installed on every device. Not in the nightly backup: if it is lost, a new CA is generated and the new root must be installed on every device again. |
 | Vault recovery code | **Paper only, stored off-site**, separate from the `age` key | Generated at account bootstrap. Without it and without the master password, the vault's contents are permanently unrecoverable. |
 
 The API creates `attachments-data`'s directories itself, owner-only

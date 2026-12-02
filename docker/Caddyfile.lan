@@ -1,0 +1,29 @@
+# Office-LAN deployment (docs/deployment-plan.md). Mounted over
+# /etc/caddy/Caddyfile by docker-compose.lan.yml.
+#
+# HTTPS is mandatory, not cosmetic: without a secure context the browser
+# withholds WebCrypto (the vault) and service workers (the PWA). With no
+# Tailscale in front, the certificate comes from Caddy's own internal CA,
+# whose root must be installed on every device that opens the app. That CA
+# lives in the caddy-data volume — lose the volume and every device needs
+# the new root.
+{
+	# There is no trust store worth installing into inside the container;
+	# the root is exported and installed on each device by hand instead.
+	skip_install_trust
+
+	# A browser opening https://<LAN_IP> sends no SNI (SNI carries names,
+	# not addresses), and Caddy then falls back to the connection's local
+	# address to pick a certificate — which, behind Docker's port
+	# publishing, is the container's own address, not LAN_IP. Without this,
+	# the IP form of the URL fails the handshake.
+	default_sni {$LAN_IP}
+}
+
+# LAN_HOSTNAME and LAN_IP come from .env through the web service's
+# environment. Both names go on one certificate, so the app works whether
+# or not the router can serve local DNS.
+{$LAN_HOSTNAME:ledger.internal}, {$LAN_IP} {
+	tls internal
+	import /etc/caddy/app.caddy
+}

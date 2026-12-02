@@ -1,0 +1,24 @@
+# Office-LAN override (docs/deployment-plan.md). Activated on the server
+# only, through COMPOSE_FILE in .env, so every `docker compose` call there —
+# docker/backup.sh's included — applies it without extra flags.
+services:
+  web:
+    environment:
+      LAN_IP: ${LAN_IP:?LAN_IP must be set for the LAN deployment}
+      LAN_HOSTNAME: ${LAN_HOSTNAME:-ledger.internal}
+    ports: !override
+      # Published on the LAN address only, never 0.0.0.0. Docker writes its
+      # own iptables rules ahead of ufw for published ports, so this binding,
+      # together with no port-forwarding on the router, is what keeps the
+      # app off the internet. The `:?` above makes an empty LAN_IP a hard
+      # error rather than a silent bind to every interface.
+      - "${LAN_IP}:80:80"
+      - "${LAN_IP}:443:443"
+    volumes:
+      - ./docker/Caddyfile.lan:/etc/caddy/Caddyfile:ro
+      # Persists the internal CA. Without it every rebuild generates a new
+      # CA and the root has to be reinstalled on every device.
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

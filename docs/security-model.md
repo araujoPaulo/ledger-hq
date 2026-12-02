@@ -61,9 +61,25 @@ server itself. Neither is part of what this section covers.
   'wasm-unsafe-eval'`, no external origins at all — the only externally
   reachable script source is the app's own bundle plus WebAssembly), and
   the server is never exposed to the public internet in the first place
-  (Tailscale-only, see `docs/operations.md`). That second point is the
-  strongest defence in the whole model: an attacker who cannot reach the
-  server at all cannot serve it anything.
+  (office LAN only, see `docs/operations.md`: Caddy is published on the
+  LAN address alone and the router has no port-forwarding). That second
+  point is the strongest defence in the whole model: an attacker who cannot
+  reach the server at all cannot serve it anything.
+- **Any device on the office LAN can reach the server.** Unlike a Tailscale
+  deployment, where only enrolled devices could connect, the LAN deployment
+  is reachable by whatever joins the office network — a visitor's laptop
+  on the same Wi-Fi, or a compromised printer. It still has to get past the
+  login, but the login page, the API and the application bundle are all in
+  reach. Keep guest Wi-Fi on a separate, isolated network.
+- **Theft of Caddy's internal CA key.** The LAN deployment's TLS comes from
+  a CA whose private key sits in the `caddy-data` volume on the server, and
+  whose root every device trusts — for *any* hostname, not only
+  `ledger.internal`, since Caddy's internal CA sets no name constraints.
+  Whoever copies that key can impersonate any website to those devices.
+  This is the same disk-level access that already yields the database and
+  the attachments, which the host's full-disk encryption (LUKS, see
+  `docs/deployment-plan.md`) protects against when the machine is off or
+  stolen.
 - **A keylogger, or any other compromise of the device itself while the
   session is unlocked.** Nothing in this design — or any comparable
   product's — defends against the device the user is typing into being
@@ -85,7 +101,7 @@ server.
 
 3. authHash   = Argon2id(masterKey, salt = utf8(masterPassword),
                           m = 16384 KiB, t = 1, p = 1)     [browser, AUTH_HASH_PARAMS]
-                → travels to the server, over HTTPS via Tailscale, in the
+                → travels to the server, over HTTPS (Caddy's internal CA), in the
                   bootstrap/login request body
 
 4. stored     = Argon2id(authHash, m = 19456 KiB, t = 2, p = 1)
@@ -153,7 +169,7 @@ holding a random 32-byte token (`crypto.randomBytes(32)`, base64url). The
 server never stores the raw token — only `sha256(token)` in
 `Session.tokenHash` — so a database copy does not hand out valid session
 tokens either. `secure` is controlled by `COOKIE_SECURE` (`true` in
-production, over Tailscale's TLS; `false` only for local HTTP development)
+production, over Caddy's TLS on the LAN; `false` only for local HTTP development)
 and lifetime by `SESSION_TTL_DAYS` (30 by default).
 
 ## The vault
