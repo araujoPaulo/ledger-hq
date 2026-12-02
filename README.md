@@ -4,9 +4,8 @@ Ledger HQ is a self-hosted practice-management system for a small Portuguese
 accountancy practice: a single-user, single-tenant application that keeps
 client records, fiscal profiles, credential vaulting, statutory deadlines
 and retainer billing in one place instead of scattered across notes and
-memory. It runs on an office machine, is reached remotely
-over a private Tailscale network, and installs as an app on desktop and
-phone.
+memory. It runs on an office machine, is reached over HTTPS from the
+office network only, and installs as an app on desktop and phone.
 
 This repository currently implements **Phase 0 — Foundation** (the monorepo,
 authentication, the client/fiscal-profile/employment register, the
@@ -40,10 +39,11 @@ scopes, and every sub-phase of the decomposition in
   enabling Corepack will fetch the right one.
 - **Docker** with the Compose plugin (`docker compose version`), for
   PostgreSQL locally and for the full containerized stack in production.
-- A **Tailscale** account, needed only to reach the running application
-  remotely and to test the installable PWA on a phone — not required to run
-  the test suite or develop locally. See
-  [`docs/operations.md`](docs/operations.md) for how it's wired in.
+- For production only: a machine on the office LAN with a fixed address.
+  The app is served over HTTPS from Caddy's internal CA, whose root is
+  installed on each device — not required to run the test suite or develop
+  locally. See [`docs/deployment-plan.md`](docs/deployment-plan.md) and
+  [`docs/operations.md`](docs/operations.md).
 
 ## Five-minute local setup
 
@@ -198,12 +198,14 @@ ledger-hq/
 │   ├── domain/         Zod schemas, error codes, enums, PT identifier checks — shared by both apps
 │   ├── crypto/         Argon2id/HKDF key-derivation primitives — shared by both apps
 │   └── config/         shared tsconfig, ESLint and Prettier config
-├── docker/             Dockerfiles, Caddyfile, nightly backup script
+├── docker/             Dockerfiles, Caddyfiles (loopback and LAN), nightly backup script
 ├── docker-compose.yml  three-container stack: postgres, api, web (behind Caddy)
+├── docker-compose.lan.yml  override: Caddy on the LAN address with its internal CA
 └── docs/
     ├── architecture.md      module boundaries, API conventions, data model
     ├── security-model.md    what the design protects against, and what it does not
     ├── operations.md        runbook: setup, backup, restore, update, rollback
+    ├── deployment-plan.md   office-LAN deployment plan, step by step (Portuguese)
     └── adr/                 decision records
 ```
 
@@ -212,7 +214,7 @@ ledger-hq/
 - [`docs/architecture.md`](docs/architecture.md) — module boundaries, API
   conventions, and the data model as built.
 - [`docs/operations.md`](docs/operations.md) — the full production runbook:
-  bringing up the containerized stack, Tailscale, backups, updates,
+  bringing up the containerized stack on the LAN, backups, updates,
   rollback and the quarterly restore drill.
 - [`docs/security-model.md`](docs/security-model.md) — the threat model, the
   key-derivation scheme, and what losing the master password means.
