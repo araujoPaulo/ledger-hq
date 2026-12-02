@@ -11,6 +11,7 @@ HTTPS servido directamente na LAN.
 | Equipamento | Usar? | Papel |
 |---|---|---|
 | Portátil Asus X552LDV (8 GB RAM, SSD 256 GB) | **Sim** | Servidor único: Postgres, API e Caddy em Docker. x86_64, RAM suficiente para compilar as imagens, e a bateria funciona como UPS. |
+| Disco de 1 TB, montado em `/srv/dados` | **Sim** | Destino dos backups locais (`/srv/dados/ledger-backups`): um disco diferente do da base de dados. A base de dados e os anexos ficam no SSD interno — um disco externo é mais lento, e uma ligação USB que caia corrompe o Postgres. |
 | Raspberry Pi 3B | Não | Sem disco USB não serve de destino de backup, e 1 GB de RAM com Postgres em cartão SD não aguenta a stack. Sem papel útil. |
 | Raspberry Pi 1B+ | Não | ARMv6 com 512 MB; não existe imagem `node:24-alpine` para ARMv6. |
 | Supabase | **Só backup offsite** | Destino S3 (Supabase Storage) para os dumps já cifrados com `age`. **Não** como base de dados: os dados de clientes sairiam do escritório e a app deixaria de funcionar sem internet. |
@@ -29,15 +30,20 @@ HTTPS servido directamente na LAN.
 3. **O Docker contorna o `ufw`** nas portas que publica. O isolamento face ao
    exterior vem de publicar as portas só no IP da LAN e de o router não ter
    port-forwarding.
-4. **Sem segunda máquina, os backups ficam em dois sítios:** o SSD do próprio
-   portátil (mesmo disco que a base de dados) e a Supabase. Se o SSD falhar,
-   a recuperação depende inteiramente da cópia na Supabase e da chave privada
-   `age` em papel.
+4. **Sem segunda máquina, os backups ficam em dois sítios:** o disco de 1 TB
+   anexado ao portátil (`/srv/dados`, diferente do SSD da base de dados) e a
+   Supabase. Uma falha do SSD recupera-se a partir da cópia local; perder o
+   portátil inteiro (roubo, incêndio) deixa só a cópia na Supabase. Em
+   qualquer dos casos é precisa a chave privada `age` em papel.
+5. **Acesso por mDNS.** O router não permite entradas de DNS local, por isso
+   o nome da app é o hostname do portátil anunciado por mDNS:
+   `https://paulo-server.local`. O IP continua a funcionar como alternativa
+   (`https://<LAN_IP>`); o certificado cobre os dois.
 
 ## 3. Fase 0 — Alterações no repositório
 
-**Feito** (ramo `feat/lan-deployment`), excepto a tag, que só se cria depois
-do merge em `master`.
+**Feito.** PR #10 (`feat/lan-deployment`) em `master`, tag `v1.0.0` sobre
+esse merge.
 
 1. `docker/app.caddy`: snippet com `encode gzip`, os blocos `handle` e os
    cabeçalhos CSP. É importado pelo `docker/Caddyfile` (loopback, `:8080`) e
@@ -68,9 +74,8 @@ do merge em `master`.
    qualquer dispositivo na LAN chega ao servidor, e a chave da CA interna
    (no volume `caddy-data`, sem name constraints) permite fazer-se passar por
    qualquer site perante os dispositivos que confiam na raiz.
-6. **Por fazer:** depois do merge em `master` com CI verde,
-   `git tag v1.0.0 && git push --tags`. O deploy faz-se sempre a partir de
-   tags.
+6. Tag `v1.0.0` criada depois do merge em `master`. O deploy faz-se sempre
+   a partir de tags.
 
 Verificado localmente: `caddy validate` nos dois Caddyfiles; `docker compose
 config` com e sem override; stack completa com `LAN_IP=127.0.0.1` —
@@ -80,15 +85,18 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
 
 ## 4. Fase 1 — Rede (router)
 
+**Feito.**
+
 1. Ligar o portátil **por cabo** e desligar o Wi-Fi dele.
 2. Criar uma **reserva DHCP** para o MAC do portátil (ex.: `192.168.1.50`).
-3. Se o router permitir entradas de DNS local: `ledger.internal` →
-   `192.168.1.50`. Caso contrário, usar `https://192.168.1.50` — o
-   certificado cobre ambos.
+3. DNS local: o router **não** permite entradas locais. O nome passa a vir
+   de mDNS (`paulo-server.local`, Fase 2, ponto 9).
 4. Confirmar que **não existe port-forwarding** para o portátil e
    **desligar o UPnP**.
 
 ## 5. Fase 2 — Preparar o portátil
+
+**Feito.**
 
 1. Verificar o hardware:
    - Bateria: comparar `energy_full` com `energy_full_design` em
@@ -113,13 +121,32 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
    sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
    ```
 
-4. SSH apenas com chave (`PasswordAuthentication no` em
-   `/etc/ssh/sshd_config`).
+4. SSH apenas com chave. Primeiro `ssh-copy-id` a partir do Mac e confirmar
+   que entra sem password; só depois desligar as passwords. A configuração
+   vai num drop-in com prefixo `00-`, porque no sshd ganha o primeiro valor
+   lido e o Ubuntu 24.04 pode trazer um `50-cloud-init.conf` com
+   `PasswordAuthentication yes`:
+
+   ```bash
+   echo -e "PasswordAuthentication no\nKbdInteractiveAuthentication no" \
+     | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf
+   sudo sshd -t && sudo systemctl restart ssh
+   # noutro terminal: ssh -o PubkeyAuthentication=no ... → Permission denied
+   ```
+
+   **Chave de recuperação:** uma segunda chave ed25519, com passphrase,
+   autorizada no servidor e guardada em pen (duas cópias). A passphrase fica
+   num gestor de passwords ou em papel, nunca na pen. Serve para entrar a
+   partir de outro PC na LAN se o Mac faltar. Perdida a pen, apaga-se a
+   linha correspondente em `~/.ssh/authorized_keys`. O último recurso é
+   sempre o login local no próprio portátil (ecrã e teclado), por isso a
+   password do utilizador do Ubuntu também tem de estar guardada.
 5. Firewall:
 
    ```bash
    sudo ufw default deny incoming
    sudo ufw allow from 192.168.1.0/24 to any port 22
+   sudo ufw allow from 192.168.1.0/24 to any port 5353 proto udp   # mDNS (ponto 9)
    sudo ufw enable
    ```
 
@@ -140,9 +167,62 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
      ```
 
 8. Instalar Docker Engine e o plugin Compose a partir do repositório oficial
-   da Docker.
+   da Docker (`docker-ce`, `docker-compose-plugin`; Compose >= 2.24, por
+   causa do `!override`). Depois:
+
+   ```bash
+   # Rotação de logs: sem isto, os logs dos contentores crescem sem limite.
+   echo '{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "5" } }' \
+     | sudo tee /etc/docker/daemon.json
+   sudo systemctl restart docker
+
+   # O cron do backup corre `docker compose` sem sudo. O grupo docker
+   # equivale a root — aceitável numa máquina com um só administrador.
+   sudo usermod -aG docker $USER
+   ```
+
+9. mDNS, para a app responder em `paulo-server.local`:
+
+   ```bash
+   hostnamectl                        # Static hostname: paulo-server
+   sudo apt install -y avahi-daemon   # o Ubuntu Server não o traz
+   sudo systemctl enable --now avahi-daemon
+   ```
+
+   A regra `ufw` para UDP 5353 está no ponto 5; sem ela, o portátil não
+   responde às perguntas mDNS. Testar a partir do Mac:
+   `ping -c1 paulo-server.local`.
+
+10. Disco de backups em `/srv/dados`:
+
+    - Em `/etc/fstab`, montar por `UUID=` e com a opção `nofail`, para o
+      arranque não ficar bloqueado se o disco faltar.
+    - Tornar imutável a pasta de montagem vazia no SSD. Se o disco não
+      estiver montado, o `mkdir -p` do `backup.sh` falha em vez de criar a
+      pasta no SSD e escrever lá os backups sem aviso; o backup em falta
+      aparece no health-report ao fim de um dia.
+
+      ```bash
+      sudo umount /srv/dados
+      sudo chattr +i /srv/dados
+      sudo mount /srv/dados
+      findmnt /srv/dados                 # tem de mostrar o disco de 1 TB
+      ```
+
+    - Criar a pasta dos backups:
+
+      ```bash
+      sudo mkdir /srv/dados/ledger-backups
+      sudo chown $USER: /srv/dados/ledger-backups
+      chmod 700 /srv/dados/ledger-backups
+      ```
+
+      Em exFAT ou NTFS o `chmod` é ignorado. Não é grave, porque os dumps
+      estão cifrados com `age`, mas ext4 é preferível.
 
 ## 6. Fase 3 — Deploy da stack
+
+**Feito até ao ponto 5.**
 
 1. No portátil, `ssh-keygen` e adicionar a chave pública como **deploy key
    só de leitura** no GitHub.
@@ -162,6 +242,7 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
    # AUTH_SALT_SECRET:   openssl rand -base64 32
    # Descomentar e preencher:
    # LAN_IP=192.168.1.50
+   # LAN_HOSTNAME=paulo-server.local
    # COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml
    chmod 600 .env
    ```
@@ -176,14 +257,25 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
 
    ```bash
    docker compose cp web:/data/caddy/pki/authorities/local/root.crt ./ledger-ca.crt
-   curl --cacert ledger-ca.crt https://ledger.internal/api/v1/health   # {"status":"ok"}
+   curl --cacert ledger-ca.crt https://<LAN_IP>/api/v1/health   # {"status":"ok"}
    ```
+
+   Mudar `LAN_HOSTNAME` mais tarde só exige `docker compose up -d` (recria o
+   `web`). O certificado novo vem da mesma CA, que está no volume
+   `caddy-data`, por isso a raiz já instalada continua válida. Do Mac:
+   `curl --cacert ledger-ca.crt https://paulo-server.local/api/v1/health`.
 
 6. Corrigir as permissões da pasta de anexos (ver `docs/operations.md`):
 
    ```bash
    docker compose exec -T api sh -c 'stat -c "%a %U" /var/lib/ledger-hq/attachments'
    docker compose exec -T api chmod 700 /var/lib/ledger-hq/attachments
+   ```
+
+7. Copiar a raiz da CA para o Mac, para a Fase 4:
+
+   ```bash
+   scp <utilizador>@paulo-server.local:ledger-hq/ledger-ca.crt .
    ```
 
 ## 7. Fase 4 — Confiar na CA em cada dispositivo
@@ -200,13 +292,20 @@ Instalar `ledger-ca.crt` como autoridade de certificação de raiz:
 - **Firefox:** importar também no próprio browser, ou activar
   `security.enterprise_roots.enabled`.
 
+Endereço por dispositivo: macOS, iOS e Windows 10/11 resolvem `.local`
+sem configuração; versões antigas de Android não, e usam
+`https://<LAN_IP>`. Cada dispositivo usa **sempre o mesmo endereço**: o
+hostname e o IP são origens diferentes, e a PWA, o login e a cache offline do
+vault ficam presos ao endereço onde foram instalados. Pela mesma razão, o IP
+da reserva DHCP não deve mudar.
+
 A raiz é válida 10 anos; os certificados intermédios e finais são renovados
 automaticamente pelo Caddy. Se o volume `caddy-data` se perder, gera-se uma
 CA nova e é preciso repetir esta fase em todos os dispositivos.
 
 ## 8. Fase 5 — Conta e backups
 
-1. Abrir `https://ledger.internal` e criar a conta. **Escrever o recovery
+1. Abrir `https://paulo-server.local` e criar a conta. **Escrever o recovery
    code em papel** e guardá-lo fora do escritório.
 2. `age-keygen`: a chave pública vai para `BACKUP_AGE_RECIPIENT` no `.env`;
    a chave privada fica **apenas em papel**, fora do escritório e separada
@@ -217,7 +316,7 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
    - No portátil, `rclone config` com um remote `supa`: tipo `s3`, provider
      `Other`, endpoint `https://<ref>.supabase.co/storage/v1/s3` e a região
      indicada na mesma página.
-   - No `.env`: `BACKUP_LOCAL_DIR=/var/backups/ledger-hq` e
+   - No `.env`: `BACKUP_LOCAL_DIR=/srv/dados/ledger-backups` e
      `BACKUP_REMOTE=supa:ledger-hq`.
    - Testar: `rclone lsd supa:`.
 4. Agendar o backup às 03:30 — os crons de faturação e obrigações da API
@@ -251,7 +350,8 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
 2. Confirmar que `GET /api/v1/system/health-report` mostra o último backup
    como `OK`.
 3. `sudo reboot` → desbloquear o LUKS → confirmar que a stack volta sozinha
-   (`restart: unless-stopped`).
+   (`restart: unless-stopped`), que `findmnt /srv/dados` mostra o disco de
+   1 TB e que `paulo-server.local` resolve a partir do Mac.
 4. Desligar o carregador: a app continua a funcionar, e o script de bateria
    desliga a máquina de forma limpa abaixo de 20%.
 5. Em cada dispositivo: login, abrir o vault, instalar a PWA, testar modo
@@ -270,7 +370,7 @@ cd ~/ledger-hq
 ./docker/backup.sh                         # backup antes de qualquer alteração
 git fetch --tags && git checkout v1.x.y
 docker compose up -d --build
-curl --cacert ledger-ca.crt https://ledger.internal/api/v1/health
+curl --cacert ledger-ca.crt https://paulo-server.local/api/v1/health
 ```
 
 Rollback: secção "Rollback" de `docs/operations.md`, voltando à tag anterior.
