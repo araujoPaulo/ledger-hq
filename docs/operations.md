@@ -86,6 +86,9 @@ obligation jobs at 03:00 have finished:
 
 ```bash
 chmod +x docker/backup.sh
+# cron runs as your user, which cannot create files in /var/log: without this
+# the redirection fails and the backup never runs at all.
+sudo install -o "$USER" -g "$USER" -m 640 /dev/null /var/log/ledger-hq-backup.log
 crontab -e
 # add:
 30 3 * * * /path/to/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1

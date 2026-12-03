@@ -330,6 +330,9 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
 
    ```bash
    chmod +x docker/backup.sh
+   # O cron corre como o utilizador, que não escreve em /var/log: sem este
+   # ficheiro criado à partida, o redireccionamento falha e o backup nem corre.
+   sudo install -o "$USER" -g "$USER" -m 640 /dev/null /var/log/ledger-hq-backup.log
    crontab -e
    # 30 3 * * * /home/<utilizador>/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1
    ```
