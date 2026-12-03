@@ -238,7 +238,7 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
 
    ```bash
    cp .env.example .env
-   # POSTGRES_PASSWORD:  openssl rand -base64 24
+   # POSTGRES_PASSWORD:  openssl rand -hex 24   (hex, não base64: ver nota abaixo)
    # AUTH_SALT_SECRET:   openssl rand -base64 32
    # Descomentar e preencher:
    # LAN_IP=192.168.1.50
@@ -246,6 +246,12 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
    # COMPOSE_FILE=docker-compose.yml:docker-compose.lan.yml
    chmod 600 .env
    ```
+
+   A `POSTGRES_PASSWORD` entra tal e qual no `DATABASE_URL` da API
+   (`postgresql://user:<password>@postgres:5432/...`). Uma password base64
+   pode ter `/`, `+` ou `=`, e um `/` parte o URL: a API falha com
+   `P1001: Can't reach database server at ledger:5432`. Hex só tem
+   `0-9a-f`.
 
 4. Arrancar (as migrações correm automaticamente no arranque da API):
 
