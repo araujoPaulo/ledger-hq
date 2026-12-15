@@ -27,7 +27,10 @@ chmod 600 .env
 
 Edit `.env` and fill in real values:
 
-- `POSTGRES_PASSWORD` — a long random password (`openssl rand -base64 24`).
+- `POSTGRES_PASSWORD` — a long random password (`openssl rand -hex 24`). Hex,
+  not base64: the password is interpolated unescaped into the API's
+  `DATABASE_URL`, and a `/` from base64 breaks the URL (Prisma then reports
+  `P1001: Can't reach database server at <user>:5432`).
 - `AUTH_SALT_SECRET` — 32 random bytes, base64-encoded (`openssl rand -base64 32`).
 - `BACKUP_AGE_RECIPIENT` — the public key from an `age-keygen` keypair. **Write
   the private key down on paper and store it off-site** (see "What is stored
@@ -83,6 +86,9 @@ obligation jobs at 03:00 have finished:
 
 ```bash
 chmod +x docker/backup.sh
+# cron runs as your user, which cannot create files in /var/log: without this
+# the redirection fails and the backup never runs at all.
+sudo install -o "$USER" -g "$USER" -m 640 /dev/null /var/log/ledger-hq-backup.log
 crontab -e
 # add:
 30 3 * * * /path/to/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1

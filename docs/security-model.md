@@ -77,9 +77,14 @@ server itself. Neither is part of what this section covers.
   `ledger.internal`, since Caddy's internal CA sets no name constraints.
   Whoever copies that key can impersonate any website to those devices.
   This is the same disk-level access that already yields the database and
-  the attachments, which the host's full-disk encryption (LUKS, see
-  `docs/deployment-plan.md`) protects against when the machine is off or
-  stolen.
+  the attachments.
+- **Theft of the server itself.** The production host has **no full-disk
+  encryption** — a decision recorded, with its trade-off, in
+  `docs/deployment-plan.md` (phase 2). Whoever takes the laptop or its SSD
+  gets the client register and the attachments in plaintext, and the CA
+  key above. The vault's contents stay protected (they are encrypted
+  client-side, and the server never holds the key), and so do the backups
+  (`age`). Physical security of the machine is the only control.
 - **A keylogger, or any other compromise of the device itself while the
   session is unlocked.** Nothing in this design — or any comparable
   product's — defends against the device the user is typing into being
