@@ -102,12 +102,19 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
    - Bateria: comparar `energy_full` com `energy_full_design` em
      `/sys/class/power_supply/BAT0/`. Bateria inchada → retirar.
    - SSD: `sudo smartctl -a /dev/sda`.
-2. Instalar **Ubuntu Server 24.04 LTS** com a opção **"encrypt LVM"
-   (LUKS)**. O registo de clientes (NIF, NISS, datas de nascimento) e os
-   anexos estão em claro no disco — só o vault é cifrado — e o LUKS
-   protege-os em caso de roubo. O custo é baixo: depois de um corte de
-   energia longo alguém tem de ligar o portátil de qualquer forma, e
-   introduz a passphrase nesse momento.
+2. Instalar **Ubuntu Server 24.04 LTS**. O plano recomendava a opção
+   **"encrypt LVM" (LUKS)**: o registo de clientes (NIF, NISS, datas de
+   nascimento) e os anexos estão em claro no disco — só o vault é cifrado —
+   e o LUKS protege-os em caso de roubo.
+
+   **Decisão (2026-12-15): o servidor foi instalado sem LUKS, e o risco foi
+   aceite.** Quem levar o portátil (ou o SSD) leva a base de dados, os
+   anexos e a chave da CA interna (volume `caddy-data`), com a qual pode
+   fazer-se passar por qualquer site perante os dispositivos que confiam na
+   raiz. A segurança física da máquina é o único controlo. Os backups não
+   são afectados: estão cifrados com `age`. Em contrapartida, um reboot não
+   precisa de ninguém ao teclado. Se o servidor for reinstalado, reavaliar
+   — a reinstalação com restore é ela própria um restore drill real.
 3. Sistema base:
 
    ```bash
@@ -153,17 +160,30 @@ CA mantém-se ao recriar o contentor com o mesmo volume.
 6. Manter activo o `unattended-upgrades` (vem ligado por omissão).
 7. Bateria:
    - Se existir `/sys/class/power_supply/BAT0/charge_control_end_threshold`,
-     escrever `80` para prolongar a vida da bateria.
-   - Script em cron a cada minuto que desliga a stack e a máquina de forma
-     limpa quando a bateria está a descarregar e abaixo de 20%:
+     escrever `80` para prolongar a vida da bateria. **Neste portátil não
+     existe**; o firmware pára sozinho por volta dos 98%. A bateria está a
+     63% da capacidade original (`energy_full` / `energy_full_design`).
+   - Script que desliga a stack e a máquina de forma limpa quando a
+     bateria está a descarregar e abaixo de 20%, em
+     `/usr/local/sbin/ledger-battery-guard` (dono `root`, modo `755`):
 
      ```bash
      #!/usr/bin/env bash
+     # Caminhos absolutos: o PATH do cron é só /usr/bin:/bin, e o shutdown
+     # está em /usr/sbin.
      BAT=/sys/class/power_supply/BAT0
      if [ "$(cat $BAT/status)" = "Discharging" ] && [ "$(cat $BAT/capacity)" -lt 20 ]; then
-       cd /home/<utilizador>/ledger-hq && docker compose stop
-       shutdown -h now
+       logger -t ledger-battery-guard "bateria a $(cat $BAT/capacity)%: a desligar"
+       cd /home/paulo/ledger-hq && /usr/bin/docker compose stop
+       /usr/sbin/shutdown -h now
      fi
+     ```
+
+     No crontab do **root** (`sudo crontab -e`), porque o `shutdown`
+     precisa de root:
+
+     ```
+     * * * * * /usr/local/sbin/ledger-battery-guard
      ```
 
 8. Instalar Docker Engine e o plugin Compose a partir do repositório oficial
@@ -319,9 +339,13 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
 3. Supabase:
    - Criar um projecto e um bucket **privado** (ex.: `ledger-hq`).
    - Em Storage → S3 Connection, gerar access key e secret.
-   - No portátil, `rclone config` com um remote `supa`: tipo `s3`, provider
-     `Other`, endpoint `https://<ref>.supabase.co/storage/v1/s3` e a região
-     indicada na mesma página.
+   - No portátil, instalar as ferramentas que o `backup.sh` usa:
+     `sudo apt install -y age rclone`.
+   - `rclone config` (interactivo, para o secret não ficar no histórico do
+     shell) com um remote `supa`: tipo `s3`, provider `Other`, endpoint
+     `https://<ref>.supabase.co/storage/v1/s3`, a região indicada na mesma
+     página e, nas opções avançadas, `no_check_bucket = true` (o bucket já
+     existe).
    - No `.env`: `BACKUP_LOCAL_DIR=/srv/dados/ledger-backups` e
      `BACKUP_REMOTE=supa:ledger-hq`.
    - Testar: `rclone lsd supa:`.
@@ -334,7 +358,18 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
    # ficheiro criado à partida, o redireccionamento falha e o backup nem corre.
    sudo install -o "$USER" -g "$USER" -m 640 /dev/null /var/log/ledger-hq-backup.log
    crontab -e
-   # 30 3 * * * /home/<utilizador>/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1
+   # 30 3 * * * /home/paulo/ledger-hq/docker/backup.sh >> /var/log/ledger-hq-backup.log 2>&1
+   ```
+
+   O caminho tem de ser o real. Um placeholder como `/home/<utilizador>/`
+   copiado tal e qual é lido pelo `sh` como redireccionamento: a linha
+   falha antes de o redireccionamento para o log existir, o log fica vazio e
+   o backup nunca corre — foi o que aconteceu até 2026-12-15. Para testar a
+   linha exactamente como o cron a corre:
+
+   ```bash
+   LINE=$(crontab -l | grep 'docker/backup.sh' | cut -d' ' -f6-)
+   env -i PATH=/usr/bin:/bin HOME=$HOME sh -c "$LINE"; echo "exit=$?"
    ```
 
 5. Retenção remota: o `backup.sh` só limpa a cópia local (30 dias). Na
@@ -342,7 +377,7 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
    uma limpeza mensal:
 
    ```bash
-   # 0 4 1 * * rclone delete --min-age 90d supa:ledger-hq
+   # 0 4 1 * * /usr/bin/rclone delete --min-age 90d supa:ledger-hq >> /var/log/ledger-hq-backup.log 2>&1
    ```
 
 6. **A verificar:** projectos do plano gratuito da Supabase são pausados ao
@@ -353,12 +388,19 @@ CA nova e é preciso repetir esta fase em todos os dispositivos.
 
 ## 9. Fase 6 — Verificação antes de entrar em produção
 
+**Em curso.** Feitos (2026-12-15): pontos 2 e 3, e a exposição de rede vista
+da LAN — só 22, 80 e 443 respondem em `192.168.1.123`; no IPv6 público do
+servidor nada responde (o `ufw` só deixa SSH por IPv4 da LAN, e o Docker
+publica a app só em IPv4). Por fazer: pontos 1, 4, 5 (bloqueado pela
+correcção do modo offline, ramo `fix/offline-query-network-mode`) e 6.
+
 1. Correr `./docker/backup.sh` manualmente e fazer o **restore drill**
    completo descrito em `docs/operations.md`, a partir do ficheiro
-   descarregado da Supabase (não só da cópia local).
+   descarregado da Supabase (não só da cópia local). A base tem de ter pelo
+   menos um anexo, senão a reconciliação de anexos não prova nada.
 2. Confirmar que `GET /api/v1/system/health-report` mostra o último backup
    como `OK`.
-3. `sudo reboot` → desbloquear o LUKS → confirmar que a stack volta sozinha
+3. `sudo reboot` → confirmar que a stack volta sozinha
    (`restart: unless-stopped`), que `findmnt /srv/dados` mostra o disco de
    1 TB e que `paulo-server.local` resolve a partir do Mac.
 4. Desligar o carregador: a app continua a funcionar, e o script de bateria
