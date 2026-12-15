@@ -64,3 +64,41 @@ test('a page first opened after the network drops still shows its cached data', 
 
   await context.setOffline(false)
 })
+
+test('a write made offline fails visibly and is not sent when the network returns', async ({ page, context }) => {
+  const MASTER_PASSWORD = 'a sufficiently long master password'
+  const CLIENT = 'Escrita Offline, Lda.'
+
+  await page.goto('/')
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, {
+    timeout: 20_000,
+  })
+  await page.getByLabel(/email/i).fill('paulo@example.com')
+  await page.getByLabel(/^palavra-passe mestra$/i).fill(MASTER_PASSWORD)
+  const confirmPasswordField = page.getByLabel(/confirma/i)
+  if (await confirmPasswordField.isVisible().catch(() => false)) {
+    await confirmPasswordField.fill(MASTER_PASSWORD)
+  }
+  await page.getByRole('button', { name: /criar|entrar/i }).click()
+  const clientsLink = page.getByRole('navigation').getByRole('link', { name: /clientes/i })
+  await expect(clientsLink).toBeVisible()
+
+  await clientsLink.click()
+  await page.getByRole('link', { name: /^criar$/i }).first().click()
+  await page.getByLabel(/tipo/i).selectOption('COMPANY')
+  await page.getByLabel(/^nome$/i).fill(CLIENT)
+  await page.getByLabel(/^nif$/i).fill('502011378')
+
+  // The browser fires `offline` with the form open; the write is attempted
+  // at once and fails where the user can see it.
+  await context.setOffline(true)
+  await page.getByRole('button', { name: /^criar$/i }).click()
+  await expect(page.getByRole('alert')).toContainText(/sem ligação ao servidor/i)
+
+  // Back online, nothing is replayed behind the user's back.
+  await context.setOffline(false)
+  await page.waitForTimeout(2_000)
+  await page.goto('/clients')
+  await expect(page.getByRole('navigation').getByRole('link', { name: /clientes/i })).toBeVisible()
+  await expect(page.getByText(CLIENT)).toHaveCount(0)
+})

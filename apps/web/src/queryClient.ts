@@ -15,6 +15,15 @@ export function createQueryClient(): QueryClient {
         // attempt and only pauses the retries.
         networkMode: 'offlineFirst',
       },
+      mutations: {
+        // Writes fail loudly rather than pretending to succeed (the same
+        // rule as the NetworkOnly write routes in vite.config.ts). The
+        // default, 'online', pauses a write made offline without calling
+        // fetch and replays it whenever the network returns, possibly long
+        // after the user gave up or re-did it elsewhere. 'always' runs it at
+        // once, so it fails with common.offline where the user can see it.
+        networkMode: 'always',
+      },
     },
   })
 }
