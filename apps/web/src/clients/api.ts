@@ -31,7 +31,21 @@ export function listClients(filters: ClientFilters): Promise<ClientResponse[]> {
   return apiFetch<ClientResponse[]>(`/clients${suffix}`)
 }
 
-export const getClient = (id: string) => apiFetch<ClientResponse>(`/clients/${id}`)
+/**
+ * The service worker can answer with a response cached before an upgrade, so
+ * fields added since then may be missing. They read as `null` here, which is
+ * what every reader of `ClientResponse` checks for.
+ */
+export async function getClient(id: string): Promise<ClientResponse> {
+  const client = await apiFetch<ClientResponse>(`/clients/${id}`)
+
+  return {
+    ...client,
+    citizenCardNo: client.citizenCardNo ?? null,
+    citizenCardExpiresOn: client.citizenCardExpiresOn ?? null,
+    citizenCardNotifiedOn: client.citizenCardNotifiedOn ?? null,
+  }
+}
 
 export const createClient = (input: CreateClientInput) =>
   apiFetch<ClientResponse>('/clients', { method: 'POST', body: input })
