@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
 import { ErrorMessage } from '../shell/ErrorMessage'
 import { useSession } from '../auth/session'
-import { Button, Callout, Card, Checkbox, Input, PageHeader } from '../ui'
+import { Button, Callout, Card, Checkbox, PageHeader, PasswordInput } from '../ui'
 import { RecoveryCodeDisplay } from './RecoveryCodeDisplay'
 import { setUpVault } from './setup'
 
@@ -53,8 +53,7 @@ export function VaultSetupPage() {
             }}
           >
             <p className="text-sm font-normal text-muted">{t('setup.intro')}</p>
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               required
               label={t('setup.confirmPasswordLabel')}

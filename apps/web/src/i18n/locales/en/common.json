@@ -28,7 +28,9 @@
     "signOut": "Sign out",
     "lockVault": "Lock vault",
     "delete": "Delete",
-    "close": "Close"
+    "close": "Close",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "money": { "invalid": "Enter an amount such as 2,150.00." },
   "notifications": "Notifications",

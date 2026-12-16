@@ -28,7 +28,9 @@
     "signOut": "Sair",
     "lockVault": "Bloquear cofre",
     "delete": "Eliminar",
-    "close": "Fechar"
+    "close": "Fechar",
+    "showPassword": "Mostrar palavra-passe",
+    "hidePassword": "Ocultar palavra-passe"
   },
   "money": { "invalid": "Indica um valor como 2150,00." },
   "notifications": "Notificações",

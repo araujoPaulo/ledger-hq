@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { Lock, ShieldAlert, WifiOff } from 'lucide-react'
 import { useSession } from '../auth/session'
-import { Button, Callout, Card, Input, Skeleton } from '../ui'
+import { Button, Callout, Card, PasswordInput, Skeleton } from '../ui'
 import { resolveEnvelope, unlockWithPassword } from './unlock'
 import { INACTIVITY_LOCK_MS, useVaultState } from './vault-session'
 
@@ -104,8 +104,7 @@ export function VaultUnlockGate({ children }: { children: ReactNode }) {
               .finally(() => setPending(false))
           }}
         >
-          <Input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             required
             label={t('unlock.passwordLabel')}

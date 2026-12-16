@@ -50,7 +50,7 @@ describe('LoginPage', () => {
     renderPage()
 
     await userEvent.type(screen.getByLabelText(/email/i), 'paulo@example.com')
-    await userEvent.type(screen.getByLabelText(/palavra-passe|master password/i), 'a long master password')
+    await userEvent.type(screen.getByLabelText(/palavra-passe mestra/i), 'a long master password')
     await userEvent.click(screen.getByRole('button', { name: /^entrar$/i }))
 
     await waitFor(() => {
@@ -73,7 +73,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText(/email/i), 'paulo@example.com')
     // Long enough to clear the client-side minimum-length gate — this test
     // is about the server rejecting it, not the length check.
-    await userEvent.type(screen.getByLabelText(/palavra-passe|master password/i), 'wrong password')
+    await userEvent.type(screen.getByLabelText(/palavra-passe mestra/i), 'wrong password')
     await userEvent.click(screen.getByRole('button', { name: /^entrar$/i }))
 
     expect(await screen.findByText(/credenciais inválidas/i)).toBeInTheDocument()
@@ -83,7 +83,7 @@ describe('LoginPage', () => {
     renderPage()
 
     await userEvent.type(screen.getByLabelText(/email/i), 'paulo@example.com')
-    await userEvent.type(screen.getByLabelText(/palavra-passe|master password/i), 'short1')
+    await userEvent.type(screen.getByLabelText(/palavra-passe mestra/i), 'short1')
     await userEvent.click(screen.getByRole('button', { name: /^entrar$/i }))
 
     const password = screen.getByLabelText(/palavra-passe mestra/i)

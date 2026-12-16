@@ -7,7 +7,7 @@ import type { CredentialItem } from '@ledger-hq/domain'
 import { ErrorMessage } from '../shell/ErrorMessage'
 import { formatDate } from '../i18n/format'
 import type { SupportedLocale } from '../i18n/format'
-import { Button, DataList, Dialog, Input, useToast } from '../ui'
+import { Button, DataList, Dialog, PasswordInput, useToast } from '../ui'
 import { rotateCredential } from './api'
 import type { CredentialResponse } from './api'
 import { recordReveal } from './outbox'
@@ -214,8 +214,7 @@ export function CredentialRow({ credential, platformName, onRotated }: Props) {
               rotateMutation.mutate()
             }}
           >
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               required
               label={t('vault:credentials.form.password.label')}

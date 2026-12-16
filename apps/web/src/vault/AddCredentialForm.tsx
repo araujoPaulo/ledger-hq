@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { encryptCredentialItem, toBase64 } from '@ledger-hq/crypto'
 import { credentialItemSchema } from '@ledger-hq/domain'
 import { ErrorMessage } from '../shell/ErrorMessage'
-import { Button, Dialog, Input, Select } from '../ui'
+import { Button, Dialog, Input, PasswordInput, Select } from '../ui'
 import { createCredential } from './api'
 import type { PlatformResponse } from './api'
 import { useVaultState } from './vault-session'
@@ -64,8 +64,7 @@ export function AddCredentialForm({ clientId, platforms, onCreated }: Props) {
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
-        <Input
-          type="password"
+        <PasswordInput
           autoComplete="new-password"
           label={t('vault:credentials.form.password.label')}
           value={password}
