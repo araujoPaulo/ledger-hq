@@ -65,6 +65,9 @@ const company = {
   notes: null,
   socialSecurityNo: null,
   dateOfBirth: null,
+  citizenCardNo: null,
+  citizenCardExpiresOn: null,
+  citizenCardNotifiedOn: null,
   archivedAt: null,
 }
 

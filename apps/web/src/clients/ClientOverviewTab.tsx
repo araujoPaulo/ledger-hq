@@ -2,19 +2,43 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { groupByUrgency } from '@ledger-hq/domain'
+import { citizenCardStatus, formatCitizenCardNo, groupByUrgency } from '@ledger-hq/domain'
 import type { LegalForm } from '@ledger-hq/domain'
 import { ErrorMessage } from '../shell/ErrorMessage'
 import { formatDate } from '../i18n/format'
 import type { SupportedLocale } from '../i18n/format'
-import { Card, DataList, Money, Skeleton } from '../ui'
+import { Badge, Card, DataList, Money, Skeleton } from '../ui'
 import { getClientLedger } from '../billing/api'
 import { listObligations } from '../obligations/api'
 import type { ClientResponse } from './api'
+import { CITIZEN_CARD_TONE } from './citizenCardTone'
 import type { ClientTab } from './clientTabs'
 import { FiscalProfileCard } from './FiscalProfileCard'
 
 const LINK_CLASS = 'text-accent-700 hover:underline'
+
+/** The expiry date and, once the card is expiring or expired, its state and when the client was told. */
+function CitizenCardExpiry({ expiresOn, notifiedOn }: { expiresOn: string; notifiedOn: string | null }) {
+  const { t, i18n } = useTranslation('clients')
+  const locale = i18n.language as SupportedLocale
+  const status = citizenCardStatus(expiresOn, new Date().toISOString().slice(0, 10))
+
+  return (
+    <>
+      <span className="tabular-nums">{formatDate(expiresOn, locale)}</span>
+      {status !== 'VALID' && (
+        <>
+          <Badge tone={CITIZEN_CARD_TONE[status]}>{t(`citizenCard.status.${status}`)}</Badge>
+          {notifiedOn !== null && (
+            <span className="text-xs text-muted">
+              {t('citizenCard.notifiedOn', { date: formatDate(notifiedOn, locale) })}
+            </span>
+          )}
+        </>
+      )}
+    </>
+  )
+}
 
 function DetailsCard({ client }: { client: ClientResponse }) {
   const { t, i18n } = useTranslation(['clients', 'domain'])
@@ -43,6 +67,21 @@ function DetailsCard({ client }: { client: ClientResponse }) {
           <DataList.Row
             label={t('clients:form.dateOfBirth.label')}
             value={<span className="tabular-nums">{formatDate(client.dateOfBirth, locale)}</span>}
+          />
+        )}
+        {client.citizenCardNo !== null && (
+          <DataList.Row
+            label={t('clients:citizenCard.label')}
+            value={<span className="tabular-nums">{formatCitizenCardNo(client.citizenCardNo)}</span>}
+          />
+        )}
+        {client.citizenCardExpiresOn !== null && (
+          <DataList.Row
+            wrap
+            label={t('clients:form.citizenCardExpiresOn.label')}
+            value={
+              <CitizenCardExpiry expiresOn={client.citizenCardExpiresOn} notifiedOn={client.citizenCardNotifiedOn} />
+            }
           />
         )}
         {client.email !== null && (

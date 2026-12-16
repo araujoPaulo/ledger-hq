@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-router'
 import { I18nextProvider } from 'react-i18next'
 import i18next from 'i18next'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { initI18n } from '../i18n'
 
 const createClient = vi.hoisted(() => vi.fn())
@@ -139,5 +139,85 @@ describe('ClientFormPage', () => {
     expect(screen.getByText(/o perfil fiscal preenche-se depois/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Clientes' })).toHaveAttribute('href', '/clients')
     expect(screen.getByRole('link', { name: /cancelar/i })).toHaveAttribute('href', '/clients')
+  })
+})
+
+describe('ClientFormPage — citizen card', () => {
+  beforeEach(() => createClient.mockReset().mockResolvedValue({ id: '1' }))
+
+  const numberField = () => screen.getByLabelText('N.º do cartão de cidadão')
+  const controlField = () => screen.getByLabelText('Dígitos de controlo')
+  const expiryField = () => screen.getByLabelText('Validade do cartão')
+  const submit = () => userEvent.click(screen.getByRole('button', { name: /^criar$/i }))
+
+  async function renderIndividual() {
+    renderPage()
+    await userEvent.selectOptions(await screen.findByLabelText(/^tipo$/i), 'INDIVIDUAL')
+    await userEvent.type(screen.getByLabelText(/^nome$/i), 'Maria Santos')
+    await userEvent.type(screen.getByLabelText(/^nif$/i), '123456789')
+  }
+
+  it('joins the two fields into one normalised number', async () => {
+    await renderIndividual()
+    await userEvent.type(numberField(), '00000000')
+    await userEvent.type(controlField(), '0 zz4')
+    await userEvent.type(expiryField(), '2031-05-20')
+    await submit()
+
+    await vi.waitFor(() => {
+      expect(createClient).toHaveBeenCalledWith(
+        expect.objectContaining({ citizenCardNo: '000000000ZZ4', citizenCardExpiresOn: '2031-05-20' }),
+      )
+    })
+  })
+
+  it('hides the card fields for a company', async () => {
+    renderPage()
+    await userEvent.selectOptions(await screen.findByLabelText(/^tipo$/i), 'COMPANY')
+
+    expect(screen.queryByLabelText('N.º do cartão de cidadão')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Dígitos de controlo')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Validade do cartão')).not.toBeInTheDocument()
+  })
+
+  it('asks for the missing half of the number', async () => {
+    await renderIndividual()
+    await userEvent.type(numberField(), '00000000')
+    await submit()
+
+    expect(controlField()).toHaveAttribute('aria-invalid', 'true')
+    expect(controlField()).toHaveAccessibleDescription(/indica 1 dígito, 2 letras ou números e 1 dígito/i)
+    expect(numberField()).not.toHaveAttribute('aria-invalid')
+
+    await userEvent.clear(numberField())
+    await userEvent.type(controlField(), '0ZZ4')
+    await submit()
+
+    expect(numberField()).toHaveAttribute('aria-invalid', 'true')
+    expect(numberField()).toHaveAccessibleDescription(/indica os 8 dígitos do cartão/i)
+    expect(controlField()).not.toHaveAttribute('aria-invalid')
+    expect(createClient).not.toHaveBeenCalled()
+  })
+
+  // The halves join into a valid number, but each is wrong on its own.
+  it('refuses a number split in the wrong place', async () => {
+    await renderIndividual()
+    await userEvent.type(numberField(), '000000000')
+    await userEvent.type(controlField(), 'ZZ4')
+    await submit()
+
+    expect(numberField()).toHaveAttribute('aria-invalid', 'true')
+    expect(controlField()).toHaveAttribute('aria-invalid', 'true')
+    expect(createClient).not.toHaveBeenCalled()
+  })
+
+  it('says when the check digits do not match', async () => {
+    await renderIndividual()
+    await userEvent.type(numberField(), '00000000')
+    await userEvent.type(controlField(), '0ZZ5')
+    await submit()
+
+    expect(controlField()).toHaveAccessibleDescription(/o número e os dígitos de controlo não correspondem/i)
+    expect(createClient).not.toHaveBeenCalled()
   })
 })

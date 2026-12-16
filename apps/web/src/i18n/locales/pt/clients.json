@@ -25,9 +25,26 @@
     "accounting": { "label": "Contabilidade", "invalid": "Escolhe um tipo de contabilidade válido." },
     "socialSecurityNo": { "label": "NISS", "invalid": "O NISS não é válido." },
     "dateOfBirth": { "label": "Data de nascimento", "invalid": "Indica uma data de nascimento válida." },
+    "citizenCardNumber": {
+      "label": "N.º do cartão de cidadão",
+      "hint": "Os 8 primeiros dígitos.",
+      "invalid": "Indica os 8 dígitos do cartão."
+    },
+    "citizenCardControl": {
+      "label": "Dígitos de controlo",
+      "hint": "Os 4 caracteres seguintes, por exemplo 0 ZZ4.",
+      "invalid": "Indica 1 dígito, 2 letras ou números e 1 dígito.",
+      "mismatch": "O número e os dígitos de controlo não correspondem."
+    },
+    "citizenCardExpiresOn": { "label": "Validade do cartão", "invalid": "Indica uma data de validade válida." },
     "email": { "label": "Email", "invalid": "Indica um email válido." },
     "phone": { "label": "Telefone", "invalid": "O telefone é demasiado longo." },
     "notes": { "label": "Notas", "invalid": "As notas são demasiado longas." }
+  },
+  "citizenCard": {
+    "label": "Cartão de cidadão",
+    "status": { "EXPIRING": "A expirar", "EXPIRED": "Expirado" },
+    "notifiedOn": "Avisado a {{date}}"
   },
   "profile": {
     "title": "Perfil fiscal",

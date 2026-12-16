@@ -38,6 +38,9 @@ const company = {
   notes: null,
   socialSecurityNo: null,
   dateOfBirth: null,
+  citizenCardNo: null,
+  citizenCardExpiresOn: null,
+  citizenCardNotifiedOn: null,
   archivedAt: null,
 }
 
@@ -210,5 +213,83 @@ describe('ClientEditPage', () => {
     })
     expect(queryClient.getQueryState(['client', '1'])?.status).toBe('error')
     expect(screen.getByLabelText(/^telefone$/i)).toHaveValue('912345678')
+  })
+})
+
+describe('ClientEditPage — citizen card', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const individual = {
+    ...company,
+    kind: 'INDIVIDUAL',
+    name: 'Maria Santos',
+    taxId: '123456789',
+    accounting: 'SIMPLIFIED',
+    legalForm: null,
+    citizenCardNo: '000000000ZZ4',
+    citizenCardExpiresOn: '2026-12-20',
+  }
+
+  const numberField = () => screen.getByLabelText('N.º do cartão de cidadão')
+  const controlField = () => screen.getByLabelText('Dígitos de controlo')
+  const expiryField = () => screen.getByLabelText('Validade do cartão')
+  const save = () => userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+
+  async function renderIndividual() {
+    getClient.mockResolvedValue(individual)
+    updateClient.mockResolvedValue(individual)
+    const result = renderPage()
+    await screen.findByLabelText('N.º do cartão de cidadão')
+    return result
+  }
+
+  it('loads the card split across its fields', async () => {
+    await renderIndividual()
+
+    expect(numberField()).toHaveValue('00000000')
+    expect(controlField()).toHaveValue('0ZZ4')
+    expect(expiryField()).toHaveValue('2026-12-20')
+  })
+
+  it('sends the renewed card', async () => {
+    await renderIndividual()
+
+    await userEvent.clear(controlField())
+    await userEvent.type(controlField(), '0ZY6')
+    await userEvent.clear(expiryField())
+    await userEvent.type(expiryField(), '2036-12-01')
+    await save()
+
+    await vi.waitFor(() => {
+      expect(updateClient).toHaveBeenCalledWith('1', {
+        kind: 'INDIVIDUAL',
+        citizenCardNo: '000000000ZY6',
+        citizenCardExpiresOn: '2036-12-01',
+      })
+    })
+  })
+
+  it('does not send an unchanged card', async () => {
+    await renderIndividual()
+
+    await userEvent.type(screen.getByLabelText(/^telefone$/i), '912345678')
+    await save()
+
+    await vi.waitFor(() => {
+      expect(updateClient).toHaveBeenCalledWith('1', { kind: 'INDIVIDUAL', phone: '912345678' })
+    })
+  })
+
+  it('refuses to empty a saved card', async () => {
+    await renderIndividual()
+
+    await userEvent.clear(numberField())
+    await userEvent.clear(controlField())
+    await userEvent.clear(expiryField())
+    await save()
+
+    expect(numberField()).toHaveAccessibleDescription(/ainda não pode ficar vazio/i)
+    expect(expiryField()).toHaveAccessibleDescription(/ainda não pode ficar vazio/i)
+    expect(updateClient).not.toHaveBeenCalled()
   })
 })

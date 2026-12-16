@@ -25,9 +25,26 @@
     "accounting": { "label": "Accounting", "invalid": "Choose a valid accounting type." },
     "socialSecurityNo": { "label": "Social security number", "invalid": "This social security number is not valid." },
     "dateOfBirth": { "label": "Date of birth", "invalid": "Enter a valid date of birth." },
+    "citizenCardNumber": {
+      "label": "Citizen card number",
+      "hint": "The first 8 digits.",
+      "invalid": "Enter the card's 8 digits."
+    },
+    "citizenCardControl": {
+      "label": "Check digits",
+      "hint": "The next 4 characters, for example 0 ZZ4.",
+      "invalid": "Enter 1 digit, 2 letters or digits, and 1 digit.",
+      "mismatch": "The number and the check digits do not match."
+    },
+    "citizenCardExpiresOn": { "label": "Card expiry date", "invalid": "Enter a valid expiry date." },
     "email": { "label": "Email", "invalid": "Enter a valid email address." },
     "phone": { "label": "Phone", "invalid": "The phone number is too long." },
     "notes": { "label": "Notes", "invalid": "The notes are too long." }
+  },
+  "citizenCard": {
+    "label": "Citizen card",
+    "status": { "EXPIRING": "Expiring", "EXPIRED": "Expired" },
+    "notifiedOn": "Notified on {{date}}"
   },
   "profile": {
     "title": "Fiscal profile",

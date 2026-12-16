@@ -13,6 +13,9 @@ export type ClientResponse = {
   legalForm: string | null
   socialSecurityNo: string | null
   dateOfBirth: string | null
+  citizenCardNo: string | null
+  citizenCardExpiresOn: string | null
+  citizenCardNotifiedOn: string | null
   archivedAt: string | null
 }
 

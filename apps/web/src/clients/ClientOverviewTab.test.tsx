@@ -12,6 +12,7 @@ import i18next from 'i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { initI18n } from '../i18n'
 import { ApiError } from '../api/client'
+import type { ClientResponse } from './api'
 import { validateClientSearch } from './clientTabs'
 
 const getFiscalProfile = vi.hoisted(() => vi.fn())
@@ -38,6 +39,9 @@ const client = {
   notes: 'Fecha às segundas.',
   socialSecurityNo: null,
   dateOfBirth: null,
+  citizenCardNo: null,
+  citizenCardExpiresOn: null,
+  citizenCardNotifiedOn: null,
   archivedAt: null,
 }
 
@@ -68,14 +72,14 @@ function obligation(id: string, dueDate: string) {
 
 // The tiles are Links to the client route with a tab, so the tab renders
 // under a router whose detail route validates its search like the app's.
-function renderTab() {
+function renderTab(shown: ClientResponse = client) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const rootRoute = createRootRoute()
   const detailRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/clients/$clientId',
     validateSearch: validateClientSearch,
-    component: () => <ClientOverviewTab client={client} />,
+    component: () => <ClientOverviewTab client={shown} />,
   })
   const router = createRouter({
     routeTree: rootRoute.addChildren([detailRoute]),
@@ -155,5 +159,40 @@ describe('ClientOverviewTab', () => {
     renderTab()
 
     expect(await screen.findByRole('heading', { name: 'Perfil fiscal' })).toBeInTheDocument()
+  })
+})
+
+describe('ClientOverviewTab — citizen card', () => {
+  const individual: ClientResponse = {
+    ...client,
+    kind: 'INDIVIDUAL',
+    legalForm: null,
+    citizenCardNo: '000000000ZZ4',
+  }
+
+  it.each([
+    [-1, 'Expirado'],
+    [7, 'A expirar'],
+  ])('shows the card with its state (%i days from today)', async (days, badge) => {
+    renderTab({ ...individual, citizenCardExpiresOn: isoDaysFromToday(days) })
+
+    expect(await screen.findByText('00000000 0 ZZ4')).toBeInTheDocument()
+    expect(screen.getByText(badge)).toBeInTheDocument()
+  })
+
+  it('shows no badge while the card is valid', async () => {
+    renderTab({ ...individual, citizenCardExpiresOn: isoDaysFromToday(15) })
+
+    expect(await screen.findByText('Validade do cartão')).toBeInTheDocument()
+    expect(screen.queryByText('A expirar')).not.toBeInTheDocument()
+    expect(screen.queryByText('Expirado')).not.toBeInTheDocument()
+  })
+
+  it('shows when the client was notified', async () => {
+    const notifiedOn = isoDaysFromToday(-2)
+    renderTab({ ...individual, citizenCardExpiresOn: isoDaysFromToday(7), citizenCardNotifiedOn: notifiedOn })
+
+    expect(await screen.findByText('A expirar')).toBeInTheDocument()
+    expect(screen.getByText(`Avisado a ${notifiedOn.split('-').reverse().join('/')}`)).toBeInTheDocument()
   })
 })
