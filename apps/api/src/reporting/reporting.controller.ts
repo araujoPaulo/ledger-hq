@@ -9,6 +9,9 @@ import type { SearchHit } from './search.service.js'
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected: `emitDecoratorMetadata` needs the real class reference, not a type-only one.
 import { ReportsService } from './reports.service.js'
 import type { AtRiskRow, PeriodSummary } from './reports.service.js'
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected: `emitDecoratorMetadata` needs the real class reference, not a type-only one.
+import { AlertsService } from './alerts.service.js'
+import type { Alert } from './alerts.service.js'
 
 @Controller()
 @UseGuards(SessionGuard)
@@ -16,6 +19,7 @@ export class ReportingController {
   constructor(
     private readonly search: SearchService,
     private readonly reports: ReportsService,
+    private readonly alerts: AlertsService,
   ) {}
 
   @Get('search')
@@ -23,6 +27,11 @@ export class ReportingController {
     const hits = await this.search.search(query.q)
     // `typeRank` exists to order the union and is not part of the contract.
     return hits.map(({ type, id, label, context, href, rank }) => ({ type, id, label, context, href, rank }))
+  }
+
+  @Get('alerts')
+  async listAlerts(): Promise<Alert[]> {
+    return this.alerts.list(new Date().toISOString().slice(0, 10))
   }
 
   @Get('reporting/at-risk')
