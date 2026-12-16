@@ -1,7 +1,7 @@
 # Activity declaration on the fiscal profile: design
 
 **Date:** 2026-12-16
-**Status:** awaiting approval
+**Status:** approved 2026-12-16
 **Builds on:** [Phase 4c, obligation attachments](./2026-09-29-phase-4c-obligation-attachments-design.md)
 
 ## 1. Intent
