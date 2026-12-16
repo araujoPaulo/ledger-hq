@@ -8,6 +8,9 @@ import {
   CLIENT_KIND_VALUES,
   LEGAL_FORM_VALUES,
   createClientSchema,
+  isValidCitizenCardNo,
+  normaliseCitizenCardNo,
+  splitCitizenCardNo,
   updateClientSchema,
 } from '@ledger-hq/domain'
 import type { Accounting, ClientKind, CreateClientInput, LegalForm, UpdateClientInput } from '@ledger-hq/domain'
@@ -33,6 +36,10 @@ type FormState = {
   legalForm: LegalForm
   socialSecurityNo: string
   dateOfBirth: string
+  /** The two halves of `citizenCardNo`: only the second changes on renewal. */
+  citizenCardNumber: string
+  citizenCardControl: string
+  citizenCardExpiresOn: string
   email: string
   phone: string
   notes: string
@@ -46,6 +53,9 @@ const initialState: FormState = {
   legalForm: 'LDA',
   socialSecurityNo: '',
   dateOfBirth: '',
+  citizenCardNumber: '',
+  citizenCardControl: '',
+  citizenCardExpiresOn: '',
   email: '',
   phone: '',
   notes: '',
@@ -53,6 +63,8 @@ const initialState: FormState = {
 
 /** A loaded client as form state: an absent optional value is an empty string. */
 function toFormState(client: ClientResponse): FormState {
+  const card = splitCitizenCardNo(client.citizenCardNo ?? '')
+
   return {
     kind: client.kind,
     name: client.name,
@@ -62,6 +74,9 @@ function toFormState(client: ClientResponse): FormState {
     legalForm: (client.legalForm ?? 'LDA') as LegalForm,
     socialSecurityNo: client.socialSecurityNo ?? '',
     dateOfBirth: client.dateOfBirth ?? '',
+    citizenCardNumber: card.number,
+    citizenCardControl: card.control,
+    citizenCardExpiresOn: client.citizenCardExpiresOn ?? '',
     email: client.email ?? '',
     phone: client.phone ?? '',
     notes: client.notes ?? '',
@@ -91,12 +106,14 @@ function toCandidate(form: FormState): unknown {
     kind: 'INDIVIDUAL',
     socialSecurityNo: emptyToUndefined(form.socialSecurityNo),
     dateOfBirth: emptyToUndefined(form.dateOfBirth),
+    citizenCardNo: emptyToUndefined(form.citizenCardNumber + form.citizenCardControl),
+    citizenCardExpiresOn: emptyToUndefined(form.citizenCardExpiresOn),
     ...shared,
   }
 }
 
 /** The optional fields — the only ones a user can try to empty. */
-const CLEARABLE_FIELDS = ['email', 'phone', 'notes', 'socialSecurityNo', 'dateOfBirth'] as const
+const CLEARABLE_FIELDS = ['email', 'phone', 'notes', 'socialSecurityNo', 'dateOfBirth', 'citizenCardExpiresOn'] as const
 
 /**
  * `PATCH /clients/:id` cannot clear an optional field: an empty string fails
@@ -106,7 +123,36 @@ const CLEARABLE_FIELDS = ['email', 'phone', 'notes', 'socialSecurityNo', 'dateOf
  * `null`, which is out of scope.
  */
 function clearedFields(form: FormState, baseline: ClientResponse): string[] {
-  return CLEARABLE_FIELDS.filter((field) => baseline[field] !== null && form[field].trim() === '')
+  const cleared: string[] = CLEARABLE_FIELDS.filter((field) => baseline[field] !== null && form[field].trim() === '')
+  // The card number is one value typed in two fields; with only one of them
+  // emptied it is malformed rather than cleared.
+  if (baseline.citizenCardNo !== null && isCitizenCardBlank(form)) cleared.push('citizenCardNumber')
+
+  return cleared
+}
+
+function isCitizenCardBlank(form: FormState): boolean {
+  return (form.citizenCardNumber + form.citizenCardControl).trim() === ''
+}
+
+type CitizenCardProblem = 'number' | 'control' | 'mismatch'
+
+/**
+ * What is wrong with the card number, by the field that has to change. Each
+ * half is checked on its own: two malformed halves can join into a number the
+ * schema accepts.
+ */
+function citizenCardProblems(form: FormState): CitizenCardProblem[] {
+  if (form.kind !== 'INDIVIDUAL' || isCitizenCardBlank(form)) return []
+
+  const number = normaliseCitizenCardNo(form.citizenCardNumber)
+  const control = normaliseCitizenCardNo(form.citizenCardControl)
+  const problems: CitizenCardProblem[] = []
+  if (!/^\d{8}$/.test(number)) problems.push('number')
+  if (!/^\d[A-Z0-9]{2}\d$/.test(control)) problems.push('control')
+  if (problems.length === 0 && !isValidCitizenCardNo(number + control)) problems.push('mismatch')
+
+  return problems
 }
 
 /**
@@ -172,6 +218,8 @@ export function ClientForm(props: ClientFormProps) {
         return t('clients:form.socialSecurityNo.invalid')
       case 'dateOfBirth':
         return t('clients:form.dateOfBirth.invalid')
+      case 'citizenCardExpiresOn':
+        return t('clients:form.citizenCardExpiresOn.invalid')
       case 'email':
         return t('clients:form.email.invalid')
       case 'phone':
@@ -193,6 +241,9 @@ export function ClientForm(props: ClientFormProps) {
       // a switch away from the kind they belong to.
       socialSecurityNo: '',
       dateOfBirth: '',
+      citizenCardNumber: '',
+      citizenCardControl: '',
+      citizenCardExpiresOn: '',
     }))
   }
 
@@ -211,6 +262,13 @@ export function ClientForm(props: ClientFormProps) {
         const message = translateFieldError(field)
         if (message !== undefined) messages.set(field, message)
       }
+    }
+    // `citizenCardNo` has no field of its own, so its schema issue maps to no
+    // message above; these say which of its two fields is wrong.
+    for (const problem of citizenCardProblems(form)) {
+      if (problem === 'number') messages.set('citizenCardNumber', t('clients:form.citizenCardNumber.invalid'))
+      else if (problem === 'control') messages.set('citizenCardControl', t('clients:form.citizenCardControl.invalid'))
+      else messages.set('citizenCardControl', t('clients:form.citizenCardControl.mismatch'))
     }
     if (baseline !== null) {
       for (const field of clearedFields(form, baseline)) messages.set(field, t('clients:form.cannotClear'))
@@ -335,6 +393,35 @@ export function ClientForm(props: ClientFormProps) {
               </option>
             ))}
           </Select>
+
+          {form.kind === 'INDIVIDUAL' && (
+            // One row of its own, so the two halves of the number stay together.
+            <div className="grid gap-4 md:col-span-2 md:grid-cols-3">
+              <Input
+                label={t('clients:form.citizenCardNumber.label')}
+                hint={t('clients:form.citizenCardNumber.hint')}
+                inputMode="numeric"
+                value={form.citizenCardNumber}
+                onChange={(event) => update('citizenCardNumber', event.target.value)}
+                error={fieldErrors.get('citizenCardNumber')}
+              />
+              <Input
+                label={t('clients:form.citizenCardControl.label')}
+                hint={t('clients:form.citizenCardControl.hint')}
+                autoCapitalize="characters"
+                value={form.citizenCardControl}
+                onChange={(event) => update('citizenCardControl', event.target.value)}
+                error={fieldErrors.get('citizenCardControl')}
+              />
+              <Input
+                type="date"
+                label={t('clients:form.citizenCardExpiresOn.label')}
+                value={form.citizenCardExpiresOn}
+                onChange={(event) => update('citizenCardExpiresOn', event.target.value)}
+                error={fieldErrors.get('citizenCardExpiresOn')}
+              />
+            </div>
+          )}
         </div>
       </Card>
 

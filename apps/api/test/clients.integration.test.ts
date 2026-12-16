@@ -39,6 +39,16 @@ function get(path: string) {
   return request(app.getHttpServer()).get(path).set('Cookie', cookie)
 }
 
+function patch(path: string, body: Record<string, unknown>) {
+  return request(app.getHttpServer()).patch(path).set('Cookie', cookie).set('X-Requested-With', 'ledger-hq').send(body)
+}
+
+function daysFromToday(days: number): string {
+  const date = new Date()
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 describe('POST /clients', () => {
   it('creates a company', async () => {
     const response = await post('/api/v1/clients', company).expect(201)
@@ -177,5 +187,95 @@ describe('archive and restore', () => {
 
     const restored = await post(`/api/v1/clients/${created.body.id}/restore`, {}).expect(200)
     expect(restored.body.archivedAt).toBeNull()
+  })
+})
+
+describe('citizen card', () => {
+  async function createIndividual(card: Record<string, unknown>): Promise<string> {
+    const created = await post('/api/v1/clients', { ...individual, ...card }).expect(201)
+    return created.body.id as string
+  }
+
+  async function createNotified(): Promise<string> {
+    const id = await createIndividual({ citizenCardNo: '000000000ZZ4', citizenCardExpiresOn: daysFromToday(7) })
+    await post(`/api/v1/clients/${id}/citizen-card/notified`, {}).expect(200)
+    return id
+  }
+
+  it('stores the citizen card of an individual', async () => {
+    const response = await post('/api/v1/clients', {
+      ...individual,
+      citizenCardNo: '00000000 0 zz4',
+      citizenCardExpiresOn: '2031-05-20',
+    }).expect(201)
+
+    expect(response.body).toMatchObject({
+      citizenCardNo: '000000000ZZ4',
+      citizenCardExpiresOn: '2031-05-20',
+      citizenCardNotifiedOn: null,
+    })
+  })
+
+  it('rejects card data on a company', async () => {
+    const response = await post('/api/v1/clients', { ...company, citizenCardNo: '000000000ZZ4' }).expect(422)
+
+    expect(response.body.error.code).toBe('common.validation_failed')
+  })
+
+  it('marks an expiring card as notified', async () => {
+    const id = await createIndividual({ citizenCardExpiresOn: daysFromToday(7) })
+
+    const response = await post(`/api/v1/clients/${id}/citizen-card/notified`, {}).expect(200)
+
+    expect(response.body.citizenCardNotifiedOn).toBe(daysFromToday(0))
+  })
+
+  it('clears the notified date when the expiry date changes', async () => {
+    const id = await createNotified()
+
+    const response = await patch(`/api/v1/clients/${id}`, {
+      kind: 'INDIVIDUAL',
+      citizenCardNo: '000000000ZY6',
+      citizenCardExpiresOn: '2036-12-01',
+    }).expect(200)
+
+    expect(response.body).toMatchObject({
+      citizenCardNo: '000000000ZY6',
+      citizenCardExpiresOn: '2036-12-01',
+      citizenCardNotifiedOn: null,
+    })
+  })
+
+  it('keeps the notified date when the expiry date does not change', async () => {
+    const id = await createNotified()
+
+    for (const change of [
+      { phone: '912345678' },
+      { citizenCardNo: '000000000ZY6' },
+      { citizenCardExpiresOn: daysFromToday(7) },
+    ]) {
+      const response = await patch(`/api/v1/clients/${id}`, { kind: 'INDIVIDUAL', ...change }).expect(200)
+      expect(response.body.citizenCardNotifiedOn).toBe(daysFromToday(0))
+    }
+  })
+
+  it('refuses to notify when the card is not due', async () => {
+    const valid = await createIndividual({ citizenCardExpiresOn: daysFromToday(15) })
+    const withoutExpiry = await createIndividual({ taxId: '234567899' })
+    const companyId = (await post('/api/v1/clients', company).expect(201)).body.id as string
+
+    for (const id of [valid, withoutExpiry, companyId]) {
+      const response = await post(`/api/v1/clients/${id}/citizen-card/notified`, {}).expect(409)
+      expect(response.body.error.code).toBe('clients.citizen_card_not_due')
+    }
+  })
+
+  it('refuses to notify an archived client', async () => {
+    const id = await createIndividual({ citizenCardExpiresOn: daysFromToday(7) })
+    await post(`/api/v1/clients/${id}/archive`, {}).expect(200)
+
+    const response = await post(`/api/v1/clients/${id}/citizen-card/notified`, {}).expect(409)
+
+    expect(response.body.error.code).toBe('clients.archived')
   })
 })

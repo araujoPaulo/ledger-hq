@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from './ui'
+import { AlertsSection } from './alerts/AlertsSection'
 import { SummaryRow } from './home/SummaryRow'
 import { ObligationsDashboard } from './obligations/ObligationsDashboard'
 import { ReceivablesSection } from './billing/ReceivablesSection'
@@ -15,6 +16,7 @@ export function HomePage() {
     <div className="flex flex-col gap-8">
       <PageHeader title={t('home.title')} description={formatLongDate(today, i18n.language as SupportedLocale)} />
       <SummaryRow />
+      <AlertsSection />
       <ObligationsDashboard />
       <ReceivablesSection />
     </div>

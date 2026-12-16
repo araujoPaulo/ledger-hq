@@ -16,7 +16,8 @@
   "clients": {
     "tax_id_taken": "A client with tax number {{taxId}} already exists.",
     "archived": "This client is archived.",
-    "kind_mismatch": "The client kind does not match the stored record."
+    "kind_mismatch": "The client kind does not match the stored record.",
+    "citizen_card_not_due": "This client's citizen card is neither expiring nor expired."
   },
   "fiscal_profile": {
     "open_activity_required_for_company": "A company always has open activity.",

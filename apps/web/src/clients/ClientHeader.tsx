@@ -19,17 +19,24 @@ export function ClientHeader({ client }: { client: ClientResponse }) {
   const queryClient = useQueryClient()
   const archived = client.archivedAt !== null
 
+  // An archived client raises no alerts, so both moves change the home page too.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['client', client.id] }),
+      queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+    ])
+
   const archive = useMutation({
     mutationFn: () => archiveClient(client.id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['client', client.id] })
+      await refresh()
     },
   })
 
   const restore = useMutation({
     mutationFn: () => restoreClient(client.id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['client', client.id] })
+      await refresh()
     },
   })
 

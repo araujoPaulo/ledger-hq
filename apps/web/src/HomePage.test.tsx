@@ -22,6 +22,9 @@ vi.mock('./obligations/api', () => ({
 const getReceivablesMock = vi.hoisted(() => vi.fn())
 vi.mock('./billing/api', () => ({ getReceivables: getReceivablesMock }))
 
+const listAlertsMock = vi.hoisted(() => vi.fn())
+vi.mock('./alerts/api', () => ({ listAlerts: listAlertsMock, markCitizenCardNotified: vi.fn() }))
+
 const { HomePage } = await import('./HomePage')
 
 await initI18n()
@@ -54,6 +57,7 @@ describe('HomePage', () => {
   beforeEach(() => {
     listObligationsMock.mockReset()
     getReceivablesMock.mockReset()
+    listAlertsMock.mockReset().mockResolvedValue([])
   })
 
   it('owns the page heading', async () => {
@@ -86,6 +90,27 @@ describe('HomePage', () => {
     renderHome()
 
     expect(await screen.findByText(/pagamento de iva/i)).toBeInTheDocument()
+  })
+
+  it('places alerts before the obligations', async () => {
+    listObligationsMock.mockResolvedValue([])
+    getReceivablesMock.mockResolvedValue([])
+    listAlertsMock.mockResolvedValue([
+      {
+        type: 'CITIZEN_CARD',
+        clientId: 'c1',
+        clientName: 'Maria Silva',
+        email: null,
+        phone: null,
+        expiresOn: '2026-12-02',
+        status: 'EXPIRED',
+      },
+    ])
+    renderHome()
+
+    const alerts = await screen.findByRole('heading', { level: 2, name: 'Alertas' })
+    const deadlines = await screen.findByRole('heading', { level: 2, name: /prazos/i })
+    expect(alerts.compareDocumentPosition(deadlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   // Review Focus 1. "0 overdue" when nothing could load is worse than

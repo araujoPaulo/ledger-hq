@@ -96,6 +96,26 @@ describe('client kind constraints', () => {
       }),
     ).rejects.toThrow(/client_kind_fields/)
   })
+
+  it.each([
+    ['citizen card number', { citizenCardNo: '000000000ZZ4' }],
+    ['citizen card expiry date', { citizenCardExpiresOn: new Date('2031-05-20T00:00:00Z') }],
+    ['citizen card notified date', { citizenCardNotifiedOn: new Date('2026-12-16T00:00:00Z') }],
+  ])('rejects a %s on a company', async (_field, cardData) => {
+    await expect(
+      prisma.client.create({
+        data: {
+          id: uuidv7(),
+          kind: 'COMPANY',
+          name: 'V',
+          taxId: '501442600',
+          accounting: 'ORGANIZED',
+          legalForm: 'LDA',
+          ...cardData,
+        },
+      }),
+    ).rejects.toThrow(/client_kind_fields/)
+  })
 })
 
 describe('employment constraints', () => {

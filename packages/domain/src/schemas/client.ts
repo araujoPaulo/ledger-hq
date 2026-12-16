@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ACCOUNTING_VALUES, CLIENT_KIND_VALUES, LEGAL_FORM_VALUES } from '../enums'
+import { isValidCitizenCardNo, normaliseCitizenCardNo } from '../identifiers/citizen-card'
 import { isValidNif } from '../identifiers/nif'
 import { isValidNissFormat } from '../identifiers/niss'
 import { isoDateSchema } from './common'
@@ -34,6 +35,8 @@ const individualSchema = z
     // See the comment on `taxId` above for why no `message` override here.
     socialSecurityNo: z.string().trim().refine(isValidNissFormat).optional(),
     dateOfBirth: isoDateSchema.optional(),
+    citizenCardNo: z.string().transform(normaliseCitizenCardNo).refine(isValidCitizenCardNo).optional(),
+    citizenCardExpiresOn: isoDateSchema.optional(),
     ...sharedFields,
   })
   .strict()

@@ -17,11 +17,12 @@ import { validateClientSearch } from './clientTabs'
 
 const getClient = vi.hoisted(() => vi.fn())
 const archiveClient = vi.hoisted(() => vi.fn())
+const restoreClient = vi.hoisted(() => vi.fn())
 const getFiscalProfile = vi.hoisted(() => vi.fn())
 vi.mock('./api', () => ({
   getClient,
   archiveClient,
-  restoreClient: vi.fn(),
+  restoreClient,
   getFiscalProfile,
   putFiscalProfile: vi.fn(),
 }))
@@ -65,6 +66,9 @@ const company = {
   notes: null,
   socialSecurityNo: null,
   dateOfBirth: null,
+  citizenCardNo: null,
+  citizenCardExpiresOn: null,
+  citizenCardNotifiedOn: null,
   archivedAt: null,
 }
 
@@ -91,7 +95,7 @@ function renderPage(url = '/clients/1') {
       </I18nextProvider>
     </QueryClientProvider>,
   )
-  return { router }
+  return { router, queryClient }
 }
 
 beforeEach(() => {
@@ -198,6 +202,22 @@ describe('ClientDetailPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^arquivar$/i }))
 
     await waitFor(() => expect(archiveClient).toHaveBeenCalledWith('1'))
+  })
+
+  // An archived client raises no alerts, so both moves change the home page.
+  it.each([
+    ['archiving', null, /^arquivar$/i],
+    ['restoring', '2026-09-01T10:00:00.000Z', /^restaurar$/i],
+  ])('refreshes the alerts after %s', async (_action, archivedAt, button) => {
+    getClient.mockResolvedValue({ ...company, archivedAt })
+    archiveClient.mockResolvedValue(company)
+    restoreClient.mockResolvedValue(company)
+    const { queryClient } = renderPage()
+    queryClient.setQueryData(['alerts'], [])
+
+    await userEvent.click(await screen.findByRole('button', { name: button }))
+
+    await waitFor(() => expect(queryClient.getQueryState(['alerts'])?.isInvalidated).toBe(true))
   })
 
   // Below md the actions move into a menu (the CSS switch itself is the e2e's).

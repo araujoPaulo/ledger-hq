@@ -70,6 +70,25 @@ test('sets up the account, registers a company and a person, and links them', as
   await expect(page).toHaveURL(/\/clients\/[^/]+$/)
   await expect(page.getByText('912 345 678')).toBeVisible()
 
+  // A citizen card about to expire raises an alert on the home page, which
+  // goes away once the client is marked as notified.
+  const expiresOn = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await page.getByRole('link', { name: 'Maria Santos' }).click()
+  await page.getByRole('link', { name: /^editar$/i }).click()
+  await page.getByLabel('N.º do cartão de cidadão').fill('00000000')
+  await page.getByLabel('Dígitos de controlo').fill('0ZZ4')
+  await page.getByLabel('Validade do cartão').fill(expiresOn)
+  await page.getByRole('button', { name: /^guardar$/i }).click()
+  await expect(page.getByText('00000000 0 ZZ4')).toBeVisible()
+  await expect(page.getByText('A expirar')).toBeVisible()
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Alertas' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Maria Santos' })).toBeVisible()
+  await page.getByRole('button', { name: 'Avisado: Maria Santos' }).click()
+  await expect(page.getByRole('heading', { name: 'Alertas' })).toHaveCount(0)
+
   // At phone width a list row shows the tax number under the name (the desktop
   // column is display:none, so only the caption is visible).
   await page.setViewportSize({ width: 390, height: 844 })

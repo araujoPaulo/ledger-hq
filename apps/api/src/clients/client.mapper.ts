@@ -12,7 +12,14 @@ export type ClientResponse = {
   legalForm: Client['legalForm']
   socialSecurityNo: string | null
   dateOfBirth: string | null
+  citizenCardNo: string | null
+  citizenCardExpiresOn: string | null
+  citizenCardNotifiedOn: string | null
   archivedAt: string | null
+}
+
+function toIsoDate(date: Date | null): string | null {
+  return date ? date.toISOString().slice(0, 10) : null
 }
 
 /** `date` columns become plain YYYY-MM-DD strings; instants become ISO 8601. */
@@ -28,7 +35,10 @@ export function toClientResponse(client: Client): ClientResponse {
     notes: client.notes,
     legalForm: client.legalForm,
     socialSecurityNo: client.socialSecurityNo,
-    dateOfBirth: client.dateOfBirth ? client.dateOfBirth.toISOString().slice(0, 10) : null,
+    dateOfBirth: toIsoDate(client.dateOfBirth),
+    citizenCardNo: client.citizenCardNo,
+    citizenCardExpiresOn: toIsoDate(client.citizenCardExpiresOn),
+    citizenCardNotifiedOn: toIsoDate(client.citizenCardNotifiedOn),
     archivedAt: client.archivedAt ? client.archivedAt.toISOString() : null,
   }
 }

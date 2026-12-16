@@ -51,7 +51,7 @@ too. Real dependency graph, read from each module's `imports: []`:
 | `obligations` | Fiscal catalog, generated deadlines, the daily generation cron | `auth`, `clients` |
 | `billing` | Retainer plans, ad-hoc charges, payments, the daily billing cron | `auth`, `clients` |
 | `system` | `GET /api/v1/system/health-report` (backup status) | `auth` |
-| `reporting` | Global search (`GET /api/v1/search`) and the two cross-module reports (`GET /api/v1/reporting/*`) | `auth` |
+| `reporting` | Global search (`GET /api/v1/search`), the home page's alerts (`GET /api/v1/alerts`) and the two cross-module reports (`GET /api/v1/reporting/*`) | `auth` |
 
 **`clients` is the core; `vault`, `obligations` and `billing` never import
 from one another.** A view that needs data from two of them belongs in
@@ -60,7 +60,8 @@ from one another.** A view that needs data from two of them belongs in
 `reporting` is the exception the rule anticipated. It imports `auth` alone
 and reads `Client`, `Platform`, `ObligationInstance`, `ObligationDefinition`,
 `Charge`, `charge_balances` and `payment_credits` directly through
-`$queryRaw`. A cross-module read model has no other way to be a single
+`$queryRaw` (the alerts, which need only `Client`, use a plain Prisma read).
+A cross-module read model has no other way to be a single
 query, and that is precisely the trade this rule was written to permit: the
 coupling is one-directional and confined to one module, rather than a
 lateral import between two siblings. `reporting` calls no sibling service,
@@ -176,8 +177,8 @@ Built today (`apps/api/prisma/schema.prisma`):
   entities (see [ADR 0003](adr/0003-clients-as-companies-and-individuals.md)).
   A `CHECK` constraint added directly in the migration SQL (not expressible
   in the Prisma schema language itself) enforces that `legalForm` is set
-  only for companies and `socialSecurityNo`/`dateOfBirth` only for
-  individuals.
+  only for companies, and `socialSecurityNo`, `dateOfBirth` and the
+  `citizenCard*` fields only for individuals.
 - **`FiscalProfile`** — one-to-one with `Client`, `clientId` is its own
   primary key. Drives the obligation engine (`obligations`, below).
 - **`Employment`** — links a `COMPANY` client (employer) to an `INDIVIDUAL`
