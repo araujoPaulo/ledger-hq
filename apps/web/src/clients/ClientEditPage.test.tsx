@@ -158,6 +158,17 @@ describe('ClientEditPage', () => {
     expect(router.state.location.pathname).toBe('/clients/1')
   })
 
+  it('refreshes the alerts after saving', async () => {
+    getClient.mockResolvedValue(company)
+    updateClient.mockResolvedValue(company)
+    const { queryClient } = renderPage()
+    queryClient.setQueryData(['alerts'], [])
+
+    await userEvent.click(await screen.findByRole('button', { name: /^guardar$/i }))
+
+    await vi.waitFor(() => expect(queryClient.getQueryState(['alerts'])?.isInvalidated).toBe(true))
+  })
+
   // Review Focus 4.
   it("shows the server's refusal and keeps what was typed", async () => {
     getClient.mockResolvedValue(company)

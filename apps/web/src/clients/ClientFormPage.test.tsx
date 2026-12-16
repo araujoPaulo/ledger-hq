@@ -36,13 +36,15 @@ function renderPage() {
     history: createMemoryHistory({ initialEntries: ['/clients/new'] }),
   })
 
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18next}>
         <RouterProvider router={router} />
       </I18nextProvider>
     </QueryClientProvider>,
   )
+
+  return queryClient
 }
 
 // The brief's own first query in each test below is the synchronous
@@ -151,11 +153,20 @@ describe('ClientFormPage — citizen card', () => {
   const submit = () => userEvent.click(screen.getByRole('button', { name: /^criar$/i }))
 
   async function renderIndividual() {
-    renderPage()
+    const queryClient = renderPage()
     await userEvent.selectOptions(await screen.findByLabelText(/^tipo$/i), 'INDIVIDUAL')
     await userEvent.type(screen.getByLabelText(/^nome$/i), 'Maria Santos')
     await userEvent.type(screen.getByLabelText(/^nif$/i), '123456789')
+    return queryClient
   }
+
+  it('refreshes the alerts after creating a client', async () => {
+    const queryClient = await renderIndividual()
+    queryClient.setQueryData(['alerts'], [])
+    await submit()
+
+    await vi.waitFor(() => expect(queryClient.getQueryState(['alerts'])?.isInvalidated).toBe(true))
+  })
 
   it('joins the two fields into one normalised number', async () => {
     await renderIndividual()

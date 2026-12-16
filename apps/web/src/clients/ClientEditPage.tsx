@@ -24,11 +24,12 @@ export function ClientEditPage() {
   const mutation = useMutation({
     mutationFn: (input: UpdateClientInput) => updateClient(clientId, input),
     onSuccess: async () => {
-      // The detail page reads ['client', id] and the list ['clients', …];
-      // both would otherwise show the old values until their staleTime ran out.
+      // The detail page reads ['client', id], the list ['clients', …] and the
+      // home page ['alerts']; all would otherwise show the old values until their staleTime ran out.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['client', clientId] }),
         queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['alerts'] }),
       ])
       await navigate({ to: '/clients/$clientId', params: { clientId } })
     },

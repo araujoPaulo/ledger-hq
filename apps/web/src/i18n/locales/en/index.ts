@@ -1,3 +1,4 @@
+import alerts from './alerts.json'
 import billing from './billing.json'
 import clients from './clients.json'
 import common from './common.json'
@@ -8,4 +9,4 @@ import obligations from './obligations.json'
 import reporting from './reporting.json'
 import vault from './vault.json'
 
-export const resources = { billing, clients, common, domain, employments, errors, obligations, reporting, vault }
+export const resources = { alerts, billing, clients, common, domain, employments, errors, obligations, reporting, vault }

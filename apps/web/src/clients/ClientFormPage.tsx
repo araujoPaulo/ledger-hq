@@ -17,7 +17,10 @@ export function ClientFormPage() {
       // the next visit, so it renders "no clients yet" for up to half a
       // minute after creating one. Every other mutation that changes what
       // the list would show (archive, restore) already invalidates it.
-      await queryClient.invalidateQueries({ queryKey: ['clients'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['clients'] }),
+        queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+      ])
       await navigate({ to: '/clients/$clientId', params: { clientId: client.id } })
     },
   })

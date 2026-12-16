@@ -1,0 +1,9 @@
+{
+  "title": "Alertas",
+  "citizenCard": {
+    "EXPIRING": "Cartão de cidadão expira a {{date}}",
+    "EXPIRED": "Cartão de cidadão expirou a {{date}}"
+  },
+  "notified": "Avisado",
+  "notifiedFor": "Avisado: {{name}}"
+}
