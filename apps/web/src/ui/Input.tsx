@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Field, controlBox } from './Field'
 import type { FieldProps } from './Field'
@@ -7,6 +7,8 @@ export type InputProps = ComponentProps<'input'> &
   FieldProps & {
     /** A 16px icon inside the left edge — search boxes. */
     leadingIcon?: LucideIcon | undefined
+    /** An icon-only button inside the right edge — the password toggle. */
+    trailing?: ReactNode
   }
 
 /**
@@ -20,6 +22,7 @@ export function Input({
   hint,
   error,
   leadingIcon: Icon,
+  trailing,
   id,
   'aria-describedby': describedBy,
   inputMode,
@@ -37,7 +40,8 @@ export function Input({
             className={[
               controlBox({ invalid: error !== undefined }),
               'h-10 w-full',
-              Icon === undefined ? 'px-3' : 'pl-9 pr-3',
+              Icon === undefined ? 'pl-3' : 'pl-9',
+              trailing === undefined ? 'pr-3' : 'pr-10',
               inputMode === 'numeric' ? 'tabular-nums' : null,
               className ?? null,
             ]
@@ -46,15 +50,20 @@ export function Input({
           />
         )
 
-        if (Icon === undefined) return input
+        if (Icon === undefined && trailing === undefined) return input
 
         return (
           <div className="relative">
-            <Icon
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
-            />
+            {Icon !== undefined && (
+              <Icon
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
+              />
+            )}
             {input}
+            {trailing !== undefined && (
+              <div className="absolute right-[3px] top-1/2 flex -translate-y-1/2">{trailing}</div>
+            )}
           </div>
         )
       }}

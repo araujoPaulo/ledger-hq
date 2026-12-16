@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { MIN_MASTER_PASSWORD_LENGTH } from '@ledger-hq/crypto'
 import { ErrorMessage } from '../shell/ErrorMessage'
-import { Button, Input } from '../ui'
+import { Button, Input, PasswordInput } from '../ui'
 import { CardHeading } from './CardHeading'
 import { createAccount } from './credentials'
 import { SESSION_QUERY_KEY } from './session'
@@ -53,8 +53,7 @@ export function SetupPage() {
         onChange={(event) => setEmail(event.target.value)}
       />
 
-      <Input
-        type="password"
+      <PasswordInput
         autoComplete="new-password"
         required
         label={t('auth.masterPasswordLabel')}
@@ -64,8 +63,7 @@ export function SetupPage() {
         error={passwordTooShort ? t('auth.passwordTooShort', { min: MIN_MASTER_PASSWORD_LENGTH }) : undefined}
       />
 
-      <Input
-        type="password"
+      <PasswordInput
         autoComplete="new-password"
         required
         label={t('auth.confirmPasswordLabel')}

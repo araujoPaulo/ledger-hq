@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { MIN_MASTER_PASSWORD_LENGTH } from '@ledger-hq/crypto'
 import { ErrorMessage } from '../shell/ErrorMessage'
-import { Button, Input } from '../ui'
+import { Button, Input, PasswordInput } from '../ui'
 import { recoverVault } from '../vault/recover'
 import { caretInFormatted, formatRecoveryCode, significantBefore } from '../vault/recoveryCode'
 import { CardHeading } from './CardHeading'
@@ -128,8 +128,7 @@ export function LoginPage() {
           }}
         />
 
-        <Input
-          type="password"
+        <PasswordInput
           autoComplete="new-password"
           required
           label={t('auth.newMasterPasswordLabel')}
@@ -138,8 +137,7 @@ export function LoginPage() {
           error={newPasswordTooShort ? tooShortMessage : undefined}
         />
 
-        <Input
-          type="password"
+        <PasswordInput
           autoComplete="new-password"
           required
           label={t('auth.confirmNewMasterPasswordLabel')}
@@ -187,8 +185,7 @@ export function LoginPage() {
         onChange={(event) => setEmail(event.target.value)}
       />
 
-      <Input
-        type="password"
+      <PasswordInput
         autoComplete="current-password"
         required
         label={t('auth.masterPasswordLabel')}

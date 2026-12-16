@@ -155,11 +155,12 @@ amount must be positive is the form's rule.
 
 ## 3. Forms
 
-Four controls, all in `apps/web/src/ui/`:
+Five controls, all in `apps/web/src/ui/`:
 
 | Control | For |
 |---|---|
 | `Input` | one line of text, a number, a date (the browser's own picker), an email, a search |
+| `PasswordInput` | a password being typed, with a button that shows or hides it. Never `<Input type="password">` |
 | `Textarea` | prose — notes, reasons. Regular weight, grows downwards |
 | `Select` | a choice among a handful of options, as `<option>` children built from a `*_VALUES` constant. Native, so the phone shows its own picker |
 | `Checkbox` | a yes/no. `boxed` in a filter bar, so it sits level with the other controls |
@@ -210,7 +211,9 @@ formatter can clean it; the formatter caps the code itself.
 
 ## 4. Secrets on screen
 
-- **Never render a password.** Show a mask plus a Copy button.
+- **Never render a stored password.** Show a mask plus a Copy button. A
+  password being typed is hidden too, until the person presses the
+  field's own show button (`PasswordInput`).
 - **A copied secret clears after 30 seconds**, through `copyAndClear`
   (`vault/clipboard.ts`) — passwords and the vault recovery code alike —
   and the screen says so where it happens, in the toast or beside the
