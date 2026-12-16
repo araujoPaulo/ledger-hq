@@ -77,23 +77,24 @@ function CitizenCardAlertRow({ alert }: { alert: CitizenCardAlert }) {
 
 /**
  * General alerts, absent while there are none. It also stays absent while
- * loading: a skeleton would promise a section that usually never comes.
+ * loading: a skeleton would promise a section that usually never comes. A
+ * failed load or refresh always shows, so it never reads as "no alerts".
  */
 export function AlertsSection() {
   const { t } = useTranslation('alerts')
   const alerts = useQuery({ queryKey: ['alerts'], queryFn: listAlerts })
+  const items = alerts.data ?? []
 
-  if (alerts.data === undefined ? !alerts.isError : alerts.data.length === 0) return null
+  if (items.length === 0 && !alerts.isError) return null
 
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">{t('title')}</h2>
-      {alerts.data === undefined ? (
-        <ErrorMessage error={alerts.error} />
-      ) : (
+      <ErrorMessage error={alerts.error} />
+      {items.length > 0 && (
         <Card padding="none" className="px-5">
           <DataList>
-            {alerts.data.map((alert) => (
+            {items.map((alert) => (
               <CitizenCardAlertRow key={`${alert.type}:${alert.clientId}`} alert={alert} />
             ))}
           </DataList>

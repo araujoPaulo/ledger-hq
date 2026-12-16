@@ -148,4 +148,26 @@ describe('AlertsSection', () => {
     const title = await screen.findByRole('heading', { level: 2, name: 'Alertas' })
     expect(within(title.parentElement as HTMLElement).getByRole('alert')).toBeInTheDocument()
   })
+
+  it('shows the error when a refresh fails after an empty list', async () => {
+    listAlerts.mockResolvedValueOnce([]).mockRejectedValue(new ApiError('common.internal_error', {}, 500))
+    const queryClient = renderSection()
+    await vi.waitFor(() => expect(queryClient.getQueryState(['alerts'])?.status).toBe('success'))
+
+    await queryClient.invalidateQueries({ queryKey: ['alerts'] })
+
+    const title = await screen.findByRole('heading', { level: 2, name: 'Alertas' })
+    expect(within(title.parentElement as HTMLElement).getByRole('alert')).toBeInTheDocument()
+  })
+
+  it('keeps the loaded alerts below the error when a refresh fails', async () => {
+    listAlerts.mockResolvedValueOnce([maria]).mockRejectedValue(new ApiError('common.internal_error', {}, 500))
+    const queryClient = renderSection()
+    await screen.findByRole('link', { name: 'Maria Silva' })
+
+    await queryClient.invalidateQueries({ queryKey: ['alerts'] })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Maria Silva' })).toBeInTheDocument()
+  })
 })
