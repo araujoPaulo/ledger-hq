@@ -29,7 +29,7 @@ server itself. Neither is part of what this section covers.
   (`apps/web/vite.config.ts`'s Workbox `runtimeCaching` for `GET
   /api/v1/*`) stores every cached API response — the complete client
   register: names, Portuguese tax numbers, social security numbers, dates
-  of birth, emails, phone numbers, free-text notes — **unencrypted**, in
+  of birth, citizen card numbers and expiry dates, emails, phone numbers, free-text notes — **unencrypted**, in
   the browser's Cache Storage, for up to 24 hours (`maxAgeSeconds`). This
   is plain personal data, not credential material: the Argon2id-hash-of-a-
   hash reasoning above does not apply to it, and the vault's own

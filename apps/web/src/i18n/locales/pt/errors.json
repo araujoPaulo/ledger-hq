@@ -16,7 +16,8 @@
   "clients": {
     "tax_id_taken": "Já existe um cliente com o NIF {{taxId}}.",
     "archived": "O cliente está arquivado.",
-    "kind_mismatch": "O tipo de cliente não corresponde ao registo guardado."
+    "kind_mismatch": "O tipo de cliente não corresponde ao registo guardado.",
+    "citizen_card_not_due": "O cartão de cidadão deste cliente não está a expirar nem expirado."
   },
   "fiscal_profile": {
     "open_activity_required_for_company": "Uma empresa tem sempre atividade aberta.",

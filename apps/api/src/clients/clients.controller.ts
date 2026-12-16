@@ -56,4 +56,10 @@ export class ClientsController {
   async restore(@Param('id') id: string): Promise<ClientResponse> {
     return toClientResponse(await this.clients.restore(id))
   }
+
+  @Post(':id/citizen-card/notified')
+  @HttpCode(200)
+  async markCitizenCardNotified(@Param('id') id: string): Promise<ClientResponse> {
+    return toClientResponse(await this.clients.markCitizenCardNotified(id))
+  }
 }

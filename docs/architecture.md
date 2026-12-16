@@ -176,8 +176,8 @@ Built today (`apps/api/prisma/schema.prisma`):
   entities (see [ADR 0003](adr/0003-clients-as-companies-and-individuals.md)).
   A `CHECK` constraint added directly in the migration SQL (not expressible
   in the Prisma schema language itself) enforces that `legalForm` is set
-  only for companies and `socialSecurityNo`/`dateOfBirth` only for
-  individuals.
+  only for companies, and `socialSecurityNo`, `dateOfBirth` and the
+  `citizenCard*` fields only for individuals.
 - **`FiscalProfile`** — one-to-one with `Client`, `clientId` is its own
   primary key. Drives the obligation engine (`obligations`, below).
 - **`Employment`** — links a `COMPANY` client (employer) to an `INDIVIDUAL`

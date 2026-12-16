@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import type { Client } from '../generated/prisma/client.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { uuidv7 } from 'uuidv7'
-import { AppError } from '@ledger-hq/domain'
+import { AppError, citizenCardStatus } from '@ledger-hq/domain'
 import type { CreateClientInput, UpdateClientInput } from '@ledger-hq/domain'
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected: `emitDecoratorMetadata` needs the real class reference, not a type-only one.
 import { PrismaService } from '../common/prisma.service.js'
@@ -69,8 +69,18 @@ export class ClientsService {
       await this.assertTaxIdFree(changes.taxId)
     }
 
+    const data = toPersistedFields(changes)
+    // A different expiry date is a different card, which the client has not
+    // been told about yet.
+    if (
+      data.citizenCardExpiresOn instanceof Date &&
+      data.citizenCardExpiresOn.getTime() !== existing.citizenCardExpiresOn?.getTime()
+    ) {
+      data.citizenCardNotifiedOn = null
+    }
+
     try {
-      return await this.prisma.client.update({ where: { id }, data: toPersistedFields(changes) })
+      return await this.prisma.client.update({ where: { id }, data })
     } catch (error) {
       const taxId = typeof changes.taxId === 'string' ? changes.taxId : existing.taxId
       throw toTaxIdConflictOr(error, taxId)
@@ -87,6 +97,23 @@ export class ClientsService {
     return this.prisma.client.update({ where: { id }, data: { archivedAt: null } })
   }
 
+  /** Records that the owner told the client about the card, which hides its alert. */
+  async markCitizenCardNotified(id: string): Promise<Client> {
+    const client = await this.findOne(id)
+    if (client.archivedAt) throw new AppError('clients.archived', {}, 409)
+
+    const today = new Date().toISOString().slice(0, 10)
+    const expiresOn = client.citizenCardExpiresOn?.toISOString().slice(0, 10)
+    if (expiresOn === undefined || citizenCardStatus(expiresOn, today) === 'VALID') {
+      throw new AppError('clients.citizen_card_not_due', {}, 409)
+    }
+
+    return this.prisma.client.update({
+      where: { id },
+      data: { citizenCardNotifiedOn: new Date(`${today}T00:00:00Z`) },
+    })
+  }
+
   private async assertTaxIdFree(taxId: string): Promise<void> {
     const clash = await this.prisma.client.findUnique({ where: { taxId } })
     if (clash) throw new AppError('clients.tax_id_taken', { taxId }, 409)
@@ -98,8 +125,9 @@ function toPersistedFields(input: Record<string, unknown>): Record<string, unkno
   const fields = { ...input }
   delete fields.kind
 
-  if (typeof fields.dateOfBirth === 'string') {
-    fields.dateOfBirth = new Date(`${fields.dateOfBirth}T00:00:00Z`)
+  for (const field of ['dateOfBirth', 'citizenCardExpiresOn']) {
+    const value = fields[field]
+    if (typeof value === 'string') fields[field] = new Date(`${value}T00:00:00Z`)
   }
 
   return 'kind' in input ? { ...fields, kind: input.kind } : fields
