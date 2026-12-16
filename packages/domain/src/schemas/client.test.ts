@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createClientSchema } from './client'
+import { createClientSchema, updateClientSchema } from './client'
 
 const company = {
   kind: 'COMPANY',
@@ -67,5 +67,43 @@ describe('createClientSchema', () => {
     const result = createClientSchema.safeParse({ ...individual, dateOfBirth: '14/07/1980' })
 
     expect(result.success).toBe(false)
+  })
+})
+
+describe('citizen card fields', () => {
+  it('stores the number normalised, with its expiry date', () => {
+    const parsed = createClientSchema.parse({
+      ...individual,
+      citizenCardNo: '00000000 0 zz4',
+      citizenCardExpiresOn: '2031-05-20',
+    })
+
+    expect(parsed).toMatchObject({ citizenCardNo: '000000000ZZ4', citizenCardExpiresOn: '2031-05-20' })
+  })
+
+  it.each([{ citizenCardNo: '000000000ZZ4' }, { citizenCardExpiresOn: '2031-05-20' }])(
+    'accepts either field alone (%o)',
+    (field) => {
+      expect(createClientSchema.safeParse({ ...individual, ...field }).success).toBe(true)
+      expect(updateClientSchema.safeParse({ kind: 'INDIVIDUAL', ...field }).success).toBe(true)
+    },
+  )
+
+  it('rejects a number whose check digit is wrong', () => {
+    expect(createClientSchema.safeParse({ ...individual, citizenCardNo: '000000000ZZ5' }).success).toBe(false)
+  })
+
+  it.each([{ citizenCardNo: '000000000ZZ4' }, { citizenCardExpiresOn: '2031-05-20' }])(
+    'rejects card data on a company (%o)',
+    (field) => {
+      expect(createClientSchema.safeParse({ ...company, ...field }).success).toBe(false)
+    },
+  )
+
+  it('does not let a client write the notified date', () => {
+    const field = { citizenCardNotifiedOn: '2026-12-16' }
+
+    expect(createClientSchema.safeParse({ ...individual, ...field }).success).toBe(false)
+    expect(updateClientSchema.safeParse({ kind: 'INDIVIDUAL', ...field }).success).toBe(false)
   })
 })
