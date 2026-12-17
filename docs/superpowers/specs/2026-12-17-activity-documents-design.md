@@ -1,4 +1,4 @@
-# Activity documents on the client: design
+# Activity documents on the fiscal profile: design
 
 **Date:** 2026-12-17
 **Status:** awaiting approval
@@ -85,7 +85,7 @@ model ActivityDocument {
   sha256      String
   uploadedAt  DateTime             @default(now()) @db.Timestamptz(3)
 
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  fiscalProfile FiscalProfile @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
 
   @@index([clientId])
 }
@@ -94,10 +94,10 @@ model ActivityDocument {
 - The database enforces both limits: a partial unique index on
   `("clientId", "kind")` where the kind is not `CHANGE`, and a check that
   `changedOn` is set for `CHANGE` and empty for the others.
-- Documents belong to the client, not to the fiscal profile, so they can be
-  added before a profile exists.
+- Documents belong to the fiscal profile. Without a profile there are none, and
+  none can be added. (Decided by the user.)
 - The start document has no date of its own. It shows the fiscal profile's
-  start date, or none when there is no profile.
+  start date.
 - Bytes go to `<ATTACHMENTS_DIR>/<clientId>/<id>` through the existing
   `FileStorageService`, so the nightly backup already covers them. The service
   moves to a small module that receipts and these documents both import. Paths
@@ -141,28 +141,30 @@ never blocks a download.
 ## 6. API
 
 ```
-GET    /api/v1/clients/:clientId/activity-documents           all, metadata only
-POST   /api/v1/clients/:clientId/activity-documents           multipart: file, kind (START | CHANGE), changedOn
-PUT    /api/v1/clients/:clientId/activity-documents/current   multipart: file; creates or replaces
-GET    /api/v1/clients/:clientId/activity-documents/:id       the bytes
-DELETE /api/v1/clients/:clientId/activity-documents/:id
+GET    /api/v1/clients/:clientId/fiscal-profile/activity-documents           all, metadata only
+POST   /api/v1/clients/:clientId/fiscal-profile/activity-documents           multipart: file, kind (START | CHANGE), changedOn
+PUT    /api/v1/clients/:clientId/fiscal-profile/activity-documents/current   multipart: file; creates or replaces
+GET    /api/v1/clients/:clientId/fiscal-profile/activity-documents/:id       the bytes
+DELETE /api/v1/clients/:clientId/fiscal-profile/activity-documents/:id
 ```
 
 - Metadata is `id`, `kind`, `changedOn`, `filename`, `contentType`,
   `sizeBytes` and `uploadedAt`. `sha256` stays internal.
 - New codes: `activity_documents.start_exists` (409) and
   `activity_documents.date_in_future` (422). Type, size and missing-file errors
-  reuse `attachments.*`; an unknown client or document is `common.not_found`.
+  reuse `attachments.*`; an unknown client or document, or a
+  client with no fiscal profile, is `common.not_found`.
 - Downloads are always `Content-Disposition: attachment`, with the original
-  filename. A document is only found under its own client's URL.
+  filename. A document is only found under its own profile's URL.
 - The rules in section 5 live in `packages/domain`, as pure functions over the
   list.
 - Adding, replacing and deleting are each recorded in the audit log.
-- Fiscal profile routes and responses do not change.
+- The existing fiscal profile routes and responses do not change.
 
 ## 7. Interface
 
-A card below the fiscal profile on the client's overview:
+A card below the fiscal profile on the client's overview, shown once the profile
+exists:
 
 ```
 Declarações de atividade                                 [Adicionar]
@@ -182,7 +184,7 @@ Histórico
   dialog open with everything filled in.
 - **Eliminar** asks for confirmation in place, as receipts do.
 - **Creating the fiscal profile** offers an optional picker for the start
-  document, unless one exists. "Guardar" saves the profile first, then sends
+  document. "Guardar" saves the profile first, then sends
   the file. If the upload fails, the dialog stays open, says the profile was
   saved but the document was not, keeps the file, and "Guardar" retries.
 - **The profile dialog must keep its contents when its data reloads.** Today, on
@@ -212,9 +214,9 @@ Histórico
 - **API integration:** add, list, download and delete each kind; accented
   filename; second start refused; change without a date or with a future one;
   replacing leaves one row and one file; a failed replacement keeps the previous
-  document; another client's URL; missing file; wrong type; too large; no
+  document; another client's URL; no fiscal profile; missing file; wrong type; too large; no
   session.
-- **Web:** each state of the card, adding with today's date and with another,
+- **Web:** each state of the card, no card without a profile, adding with today's date and with another,
   replacing, deleting, upload failure then retry, profile creation with a
   document, and the dialog surviving a reload.
 - **End to end:** create a profile with the start document and see it as the
