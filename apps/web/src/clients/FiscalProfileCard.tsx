@@ -103,7 +103,9 @@ export function FiscalProfileCard({ clientId, kind }: { clientId: string; kind: 
         </Card>
 
         <Dialog open={editing} onOpenChange={setEditing}>
-          {canEdit && (
+          {/* Keep the form mounted once opened even if the profile query refetches
+              back to pending behind the dialog (e.g. returning from a phone's file picker). */}
+          {(editing || canEdit) && (
             <Dialog.Content title={t('clients:profile.title')}>
               <FiscalProfileForm
                 clientId={clientId}
