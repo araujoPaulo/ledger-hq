@@ -192,4 +192,137 @@ describe('ActivityDocumentsCard', () => {
 
     expect(await screen.findByText('Só são aceites ficheiros PDF, PNG ou JPEG.')).toBeInTheDocument()
   })
+
+  it('adds a change dated today by default', async () => {
+    const today = new Date().toISOString().slice(0, 10)
+    listActivityDocuments.mockResolvedValue([])
+    addActivityDocument.mockResolvedValue({ ...change, changedOn: today })
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+
+    expect(within(dialog).getByLabelText('Tipo')).toHaveValue('CHANGE')
+    const dateInput = within(dialog).getByLabelText('Data da alteração')
+    expect(dateInput).toHaveValue(today)
+    expect(dateInput).toHaveAttribute('max', today)
+
+    const file = new File(['%PDF-1.7'], 'alteracao.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(dialog).getByLabelText('Escolher ficheiro'), file)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() =>
+      expect(addActivityDocument).toHaveBeenCalledWith('1', file, { kind: 'CHANGE', changedOn: today }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('adds a change with another past date', async () => {
+    listActivityDocuments.mockResolvedValue([])
+    addActivityDocument.mockResolvedValue({ ...change, changedOn: '2025-01-10' })
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+
+    const dateInput = within(dialog).getByLabelText('Data da alteração')
+    await userEvent.clear(dateInput)
+    await userEvent.type(dateInput, '2025-01-10')
+
+    const file = new File(['%PDF-1.7'], 'alteracao.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(dialog).getByLabelText('Escolher ficheiro'), file)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() =>
+      expect(addActivityDocument).toHaveBeenCalledWith('1', file, { kind: 'CHANGE', changedOn: '2025-01-10' }),
+    )
+  })
+
+  it('refuses an empty or future date without sending', async () => {
+    const tomorrowDate = new Date()
+    tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1)
+    const tomorrow = tomorrowDate.toISOString().slice(0, 10)
+
+    listActivityDocuments.mockResolvedValue([])
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+
+    const file = new File(['%PDF-1.7'], 'alteracao.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(dialog).getByLabelText('Escolher ficheiro'), file)
+
+    const dateInput = within(dialog).getByLabelText('Data da alteração')
+    await userEvent.clear(dateInput)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('Indica a data da alteração.')).toBeInTheDocument()
+    expect(addActivityDocument).not.toHaveBeenCalled()
+
+    await userEvent.type(dateInput, tomorrow)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('A data não pode ser futura.')).toBeInTheDocument()
+    expect(addActivityDocument).not.toHaveBeenCalled()
+  })
+
+  it('offers the start only while there is none', async () => {
+    listActivityDocuments.mockResolvedValue([start])
+    const { unmount } = renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+    expect(within(dialog).queryByRole('option', { name: 'Início' })).not.toBeInTheDocument()
+
+    unmount()
+    listActivityDocuments.mockResolvedValue([])
+    addActivityDocument.mockResolvedValue(start)
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+    expect(within(dialog).getByRole('option', { name: 'Início' })).toBeInTheDocument()
+
+    await userEvent.selectOptions(within(dialog).getByLabelText('Tipo'), 'START')
+    expect(within(dialog).queryByLabelText('Data da alteração')).not.toBeInTheDocument()
+
+    const file = new File(['%PDF-1.7'], 'inicio.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(dialog).getByLabelText('Escolher ficheiro'), file)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(addActivityDocument).toHaveBeenCalledWith('1', file, { kind: 'START' }))
+  })
+
+  it('asks for a file', async () => {
+    listActivityDocuments.mockResolvedValue([])
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('Escolhe um ficheiro.')).toBeInTheDocument()
+    expect(addActivityDocument).not.toHaveBeenCalled()
+  })
+
+  it('keeps everything when the upload fails', async () => {
+    listActivityDocuments.mockResolvedValue([])
+    addActivityDocument.mockRejectedValue(new ApiError('common.offline', {}, 0))
+    renderCard()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar declaração' })
+
+    const dateInput = within(dialog).getByLabelText('Data da alteração')
+    await userEvent.clear(dateInput)
+    await userEvent.type(dateInput, '2025-01-10')
+    const file = new File(['%PDF-1.7'], 'alteracao.pdf', { type: 'application/pdf' })
+    await userEvent.upload(within(dialog).getByLabelText('Escolher ficheiro'), file)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('Sem ligação ao servidor.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Adicionar declaração' })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Data da alteração')).toHaveValue('2025-01-10')
+    expect(within(dialog).getByText('alteracao.pdf')).toBeInTheDocument()
+  })
 })

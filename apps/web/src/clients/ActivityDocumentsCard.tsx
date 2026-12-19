@@ -11,7 +11,7 @@ import {
 import { ErrorMessage } from '../shell/ErrorMessage'
 import { formatDate } from '../i18n/format'
 import type { SupportedLocale } from '../i18n/format'
-import { Button, Callout, Card, DataList, FilePicker, Skeleton } from '../ui'
+import { Button, Callout, Card, DataList, Dialog, FilePicker, Skeleton } from '../ui'
 import {
   activityDocumentUrl,
   activityDocumentsKey,
@@ -20,6 +20,7 @@ import {
   replaceCurrentSituation,
 } from './activityDocumentsApi'
 import type { ActivityDocument } from './activityDocumentsApi'
+import { AddActivityDocumentForm } from './AddActivityDocumentForm'
 
 type Props = {
   clientId: string
@@ -36,6 +37,7 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const replaceInputRef = useRef<HTMLInputElement>(null)
   const [tooLarge, setTooLarge] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [confirmingKey, setConfirmingKey] = useState<string | null>(null)
   const [pendingFocus, setPendingFocus] = useState<string | null>(null)
 
@@ -84,6 +86,7 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
   const list = documents.data ?? []
   const situation = currentSituation(list)
   const history = activityHistory(list)
+  const canAddStart = !list.some((doc) => doc.kind === 'START')
 
   const renderDeleteControls = (doc: ActivityDocument, scope: 'current' | 'history') => {
     const key = `${scope}-${doc.id}`
@@ -139,7 +142,12 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
             <h2 id={titleId} className="text-base font-semibold">
               {t('clients:activityDocuments.title')}
             </h2>
-            <Button variant="secondary" size="sm" disabled>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={documents.isPending || documents.isError}
+              onClick={() => setAdding(true)}
+            >
               {t('clients:activityDocuments.add')}
             </Button>
           </div>
@@ -264,6 +272,16 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
           )}
         </div>
       </Card>
+
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <Dialog.Content title={t('clients:activityDocuments.form.title')}>
+          <AddActivityDocumentForm
+            clientId={clientId}
+            canAddStart={canAddStart}
+            onAdded={() => setAdding(false)}
+          />
+        </Dialog.Content>
+      </Dialog>
     </section>
   )
 }
