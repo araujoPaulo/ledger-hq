@@ -167,7 +167,7 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
             </div>
           ) : documents.isError ? null : (
             <>
-              <div aria-labelledby={currentHeadingId} className="flex flex-col gap-2">
+              <section aria-labelledby={currentHeadingId} className="flex flex-col gap-2">
                 <h3 id={currentHeadingId} className="text-sm font-medium text-muted">
                   {t('clients:activityDocuments.current')}
                 </h3>
@@ -237,10 +237,10 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
                   </FilePicker>
                   <p className="text-xs text-muted">{t('clients:activityDocuments.hint')}</p>
                 </div>
-              </div>
+              </section>
 
               {history.length > 0 && (
-                <div aria-labelledby={historyHeadingId} className="flex flex-col gap-2">
+                <section aria-labelledby={historyHeadingId} className="flex flex-col gap-2">
                   <h3 id={historyHeadingId} className="text-sm font-medium text-muted">
                     {t('clients:activityDocuments.history')}
                   </h3>
@@ -266,7 +266,7 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
                       />
                     ))}
                   </DataList>
-                </div>
+                </section>
               )}
             </>
           )}
