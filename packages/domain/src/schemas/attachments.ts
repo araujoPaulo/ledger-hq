@@ -30,3 +30,7 @@ export type AttachmentParams = z.infer<typeof attachmentParamsSchema>
 export const obligationParamsSchema = z.object({ obligationId: uuidSchema }).strict()
 
 export type ObligationParams = z.infer<typeof obligationParamsSchema>
+
+export const clientParamsSchema = z.object({ clientId: uuidSchema }).strict()
+
+export type ClientParams = z.infer<typeof clientParamsSchema>

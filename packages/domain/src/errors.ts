@@ -44,6 +44,8 @@ export const ERROR_CODES = [
   'attachments.type_not_allowed',
   'attachments.too_large',
   'attachments.file_missing',
+  'activity_documents.start_exists',
+  'activity_documents.date_in_future',
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
