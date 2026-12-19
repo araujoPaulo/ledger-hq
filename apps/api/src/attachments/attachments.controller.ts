@@ -1,13 +1,13 @@
 import { Controller, Delete, Get, HttpCode, Param, Post, Res, UploadedFile, UseFilters, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
-import { memoryStorage } from 'multer'
 import type { Response } from 'express'
-import { AppError, MAX_ATTACHMENT_BYTES, attachmentParamsSchema, obligationParamsSchema } from '@ledger-hq/domain'
+import { AppError, attachmentParamsSchema, obligationParamsSchema } from '@ledger-hq/domain'
 import type { AttachmentParams, ObligationParams } from '@ledger-hq/domain'
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js'
 import { SessionGuard } from '../auth/session.guard.js'
-import { contentDisposition } from './content-disposition.js'
-import { MulterErrorFilter } from './multer-error.filter.js'
+import { MulterErrorFilter } from '../files/multer-error.filter.js'
+import { sendDownload } from '../files/send-download.js'
+import { SINGLE_FILE_UPLOAD } from '../files/single-file-upload.js'
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected: `emitDecoratorMetadata` needs the real class reference, not a type-only one.
 import { AttachmentsService } from './attachments.service.js'
 import type { AttachmentResponse } from './attachments.service.js'
@@ -19,21 +19,7 @@ export class AttachmentsController {
   constructor(private readonly attachments: AttachmentsService) {}
 
   @Post()
-  @UseInterceptors(
-    FileInterceptor('file', {
-      // In memory, not on disk: 10 MiB is small, and holding the bytes lets
-      // the service sniff and hash them before anything is written.
-      storage: memoryStorage(),
-      // Busboy's default (latin1) mangles a non-ASCII filename such as
-      // "Declaração periódica.pdf" into mojibake before it ever reaches the
-      // service; the part header itself carries no charset to detect this
-      // from, so it has to be declared here.
-      defParamCharset: 'utf8',
-      // Multer aborts the stream here; MulterErrorFilter turns that into
-      // attachments.too_large rather than a 500.
-      limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', SINGLE_FILE_UPLOAD))
   async upload(
     @Param(new ZodValidationPipe(obligationParamsSchema)) params: ObligationParams,
     @UploadedFile() file: Express.Multer.File,
@@ -63,15 +49,7 @@ export class AttachmentsController {
   ): Promise<void> {
     const file = await this.attachments.download(params.obligationId, params.id)
 
-    // Always `attachment`, never `inline`: the page never renders the bytes
-    // (design §3.8). `X-Content-Type-Options: nosniff` already rides on
-    // every response via helmet() in main.ts, and this route depends on it.
-    response
-      .status(200)
-      .setHeader('Content-Type', file.contentType)
-      .setHeader('Content-Disposition', contentDisposition(file.filename))
-      .setHeader('Content-Length', String(file.bytes.length))
-      .end(file.bytes)
+    sendDownload(response, file)
   }
 
   @Delete(':id')
