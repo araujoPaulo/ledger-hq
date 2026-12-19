@@ -1,12 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Paperclip } from 'lucide-react'
 import { ACCEPTED_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES } from '@ledger-hq/domain'
 import { ErrorMessage } from '../shell/ErrorMessage'
 import { formatDate } from '../i18n/format'
 import type { SupportedLocale } from '../i18n/format'
-import { Button, DataList, Skeleton } from '../ui'
+import { Button, DataList, FilePicker, Skeleton } from '../ui'
 import type { ObligationResponse } from './api'
 import { attachmentDownloadUrl, deleteAttachment, listAttachments, uploadAttachment } from './attachmentsApi'
 
@@ -22,7 +21,6 @@ export function ObligationAttachments({ obligation }: Props) {
   const { t, i18n } = useTranslation(['obligations', 'common', 'errors'])
   const locale = i18n.language as SupportedLocale
   const queryClient = useQueryClient()
-  const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [tooLarge, setTooLarge] = useState(false)
   // The one irreversible action here, with no undo behind it: Delete asks
@@ -58,9 +56,6 @@ export function ObligationAttachments({ obligation }: Props) {
   const upload = useMutation({
     mutationFn: (file: File) => uploadAttachment(obligation.id, file),
     onSuccess: () => {
-      // Clearing the input is what lets the same file be chosen twice in a
-      // row: a change event never fires for an unchanged value.
-      if (inputRef.current) inputRef.current.value = ''
       void invalidate()
     },
   })
@@ -150,46 +145,19 @@ export function ObligationAttachments({ obligation }: Props) {
       )}
 
       <div className="flex flex-col gap-1.5">
-        {/* A label dressed as a secondary button, with the file input inside
-            it and visually hidden: the whole button opens the picker, and the
-            input keeps its accessible name and its keyboard focus. */}
-        <Button
-          asChild
-          variant="secondary"
-          size="sm"
-          className="cursor-pointer self-start has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-600 has-[:focus-visible]:ring-offset-2 has-[:disabled]:pointer-events-none has-[:disabled]:opacity-60"
+        <FilePicker
+          accept={ACCEPTED_ATTACHMENT_TYPES.join(',')}
+          maxBytes={MAX_ATTACHMENT_BYTES}
+          inputRef={inputRef}
+          isLoading={upload.isPending}
+          onPick={(file) => {
+            setTooLarge(false)
+            upload.mutate(file)
+          }}
+          onTooLarge={() => setTooLarge(true)}
         >
-          <label htmlFor={inputId}>
-            <input
-              id={inputId}
-              ref={inputRef}
-              type="file"
-              accept={ACCEPTED_ATTACHMENT_TYPES.join(',')}
-              disabled={upload.isPending}
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (!file) return
-                // Checked here as well as on the server: a 10 MiB upload that is
-                // going to be rejected anyway should not be sent over a phone's
-                // connection first.
-                if (file.size > MAX_ATTACHMENT_BYTES) {
-                  setTooLarge(true)
-                  event.target.value = ''
-                  return
-                }
-                setTooLarge(false)
-                upload.mutate(file)
-              }}
-            />
-            {upload.isPending ? (
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Paperclip aria-hidden="true" className="h-3.5 w-3.5" />
-            )}
-            {t('obligations:attachments.add')}
-          </label>
-        </Button>
+          {t('obligations:attachments.add')}
+        </FilePicker>
         <p className="text-xs text-muted">{t('obligations:attachments.hint')}</p>
         {upload.isPending && <p className="text-xs text-muted">{t('obligations:attachments.uploading')}</p>}
       </div>
