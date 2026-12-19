@@ -1,7 +1,7 @@
 # Activity documents on the fiscal profile: design
 
 **Date:** 2026-12-17
-**Status:** awaiting approval
+**Status:** approved 2026-12-19
 **Builds on:** [Phase 4c, obligation attachments](./2026-09-29-phase-4c-obligation-attachments-design.md)
 **Replaces:** the single-document design approved on 2026-12-16, never built (in this branch's git history)
 
