@@ -11,7 +11,17 @@ import { Dialog } from '../ui'
 
 const getFiscalProfile = vi.hoisted(() => vi.fn())
 const putFiscalProfile = vi.hoisted(() => vi.fn())
+const addActivityDocument = vi.hoisted(() => vi.fn())
 vi.mock('./api', () => ({ getFiscalProfile, putFiscalProfile }))
+vi.mock('./activityDocumentsApi', () => ({
+  activityDocumentsKey: (clientId: string) => ['activity-documents', clientId] as const,
+  activityDocumentUrl: (clientId: string, id: string) =>
+    `/api/v1/clients/${clientId}/fiscal-profile/activity-documents/${id}`,
+  listActivityDocuments: vi.fn().mockResolvedValue([]),
+  addActivityDocument,
+  replaceCurrentSituation: vi.fn(),
+  deleteActivityDocument: vi.fn(),
+}))
 
 const { FiscalProfileForm } = await import('./FiscalProfileForm')
 const { FiscalProfileCard } = await import('./FiscalProfileCard')
@@ -62,6 +72,7 @@ const profile = {
 beforeEach(() => {
   getFiscalProfile.mockReset()
   putFiscalProfile.mockReset()
+  addActivityDocument.mockReset()
 })
 
 describe('FiscalProfileForm', () => {
@@ -241,5 +252,19 @@ describe('FiscalProfileCard', () => {
     expect(await within(dialog).findByText(/ocorreu um erro no servidor/i)).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Perfil fiscal' })).toBeInTheDocument()
     expect(within(dialog).getByLabelText(/regime de iva/i)).toHaveValue('QUARTERLY')
+  })
+
+  it('shows the documents card only once a profile exists', async () => {
+    getFiscalProfile.mockRejectedValue(new ApiError('common.not_found', {}, 404))
+    const { unmount } = render(wrap(<FiscalProfileCard clientId="1" kind="COMPANY" />))
+
+    expect(await screen.findByText(/ainda não há perfil fiscal/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Declarações de atividade' })).not.toBeInTheDocument()
+
+    unmount()
+    getFiscalProfile.mockResolvedValue(profile)
+    renderCard()
+
+    expect(await screen.findByRole('heading', { name: 'Declarações de atividade' })).toBeInTheDocument()
   })
 })

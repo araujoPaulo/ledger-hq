@@ -60,5 +60,46 @@
     "empty": "Ainda não há perfil fiscal. Sem ele, o gerador não propõe obrigações.",
     "setUp": "Preencher",
     "openActivityCompany": "Uma empresa tem sempre atividade aberta."
+  },
+  "activityDocuments": {
+    "title": "Declarações de atividade",
+    "add": "Adicionar",
+    "current": "Situação atual",
+    "history": "Histórico",
+    "kind": {
+      "START": "Início",
+      "CHANGE": "Alteração"
+    },
+    "none": "Ainda não há documentos.",
+    "startServesAsCurrent": "Declaração de início, enquanto não houver alterações.",
+    "missing": "Em falta",
+    "missingHint": "Há alterações; anexa a situação atual.",
+    "outdated": "Pode estar desatualizada: há uma alteração de {{date}}.",
+    "attachCurrent": "Anexar",
+    "attachCurrentNamed": "Anexar situação atual",
+    "replaceCurrent": "Substituir",
+    "replaceCurrentNamed": "Substituir situação atual",
+    "download": "Transferir {{filename}}",
+    "delete": "Eliminar {{filename}}",
+    "confirmDeleteAction": "Apagar definitivamente",
+    "confirmDeleteNamed": "Apagar definitivamente {{filename}}",
+    "hint": "PDF, PNG ou JPEG, até 10 MiB.",
+    "form": {
+      "title": "Adicionar declaração",
+      "kind": "Tipo",
+      "changedOn": "Data da alteração",
+      "file": "Escolher ficheiro",
+      "fileRequired": "Escolhe um ficheiro.",
+      "dateRequired": "Indica a data da alteração."
+    },
+    "profile": {
+      "label": "Declaração de início de atividade",
+      "attachNamed": "Anexar declaração de início de atividade",
+      "pending": "Por guardar",
+      "clear": "Retirar",
+      "clearNamed": "Retirar {{filename}} da seleção",
+      "notSaved": "O perfil foi guardado, mas o documento não.",
+      "notSavedHint": "Guarda outra vez para repetir o envio, ou retira o ficheiro."
+    }
   }
 }
