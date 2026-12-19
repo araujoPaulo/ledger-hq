@@ -272,19 +272,22 @@ docker compose exec -T postgres psql -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
 #     raises false alarms in both directions for anything uploaded or
 #     deleted since the dump.
 docker compose exec -T postgres psql -U "${POSTGRES_USER}" -d restore_drill -At \
-  -c 'SELECT "obligationId" || $$/$$ || id FROM "ObligationAttachment"' | sort > /tmp/rows.txt
+  -c 'SELECT "obligationId" || $$/$$ || id FROM "ObligationAttachment"
+      UNION ALL
+      SELECT "clientId" || $$/$$ || id FROM "ActivityDocument"' | sort > /tmp/rows.txt
 
 age --decrypt -i /path/to/age-private-key.txt \
   "${BACKUP_LOCAL_DIR}/ledger-hq-<timestamp>.files.tar.age" \
   | tar -tf - | grep -v '/$' | sed 's|^attachments/||' | sort > /tmp/files.txt
 
-# On disk, not in the database: a failed upload or a stale restore. Harmless
-# — every read starts from a row — and safe to delete.
+# On disk, not in the database: a failed upload, a stale restore, or a
+# replaced or deleted activity document whose file could not be removed.
+# Harmless — every read starts from a row — and safe to delete.
 comm -13 /tmp/rows.txt /tmp/files.txt
 
 # In the database, not on disk: the download answers
 # `attachments.file_missing` (410) and the UI says so. These rows are NOT
-# deleted: the row is the only remaining record of what the receipt was
+# deleted: the row is the only remaining record of what the document was
 # called, which is what you need to fetch it again from the portal.
 comm -23 /tmp/rows.txt /tmp/files.txt
 
@@ -331,7 +334,7 @@ trusted), but every device needs the Tailscale client connected.
 | What | Where | Notes |
 |---|---|---|
 | Live database | `postgres-data` Docker volume, on this host | Mounted at `/var/lib/postgresql` (not `/var/lib/postgresql/data` — see `docker-compose.yml`'s comment on why). |
-| Obligation attachments | `attachments-data` Docker volume, on this host | Plaintext — see [`docs/security-model.md`](security-model.md). Backed up nightly as a second `age`-encrypted artifact sharing the dump's timestamp; restore the two together. |
+| Obligation attachments and activity documents | `attachments-data` Docker volume, on this host | Plaintext — see [`docs/security-model.md`](security-model.md). Backed up nightly as a second `age`-encrypted artifact sharing the dump's timestamp; restore the two together. |
 | Nightly encrypted dumps | `${BACKUP_LOCAL_DIR}` on this host | Pruned after 30 days by `docker/backup.sh`. Encrypted with `age`; useless without the private key. |
 | Offsite copy of dumps | `${BACKUP_REMOTE}` (an `rclone` remote) | Same encrypted files, copied off this host in case it is lost entirely. |
 | `age` private key | **Paper only, stored off-site** | Never written to disk on this host or any backup target. Without it, no dump — local or offsite — can be decrypted. |
