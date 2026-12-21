@@ -135,7 +135,7 @@ export function ActivityDocumentsCard({ clientId, startedAt }: Props) {
   )
 
   return (
-    <section aria-labelledby={titleId} className="mt-6">
+    <section aria-labelledby={titleId}>
       <Card>
         <div ref={rootRef} className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
