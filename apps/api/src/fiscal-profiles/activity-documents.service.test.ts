@@ -24,6 +24,7 @@ function fakes(
   const removed: string[] = []
   const rows: Array<Record<string, unknown>> = []
   const audits: Array<Record<string, unknown>> = []
+  const events: string[] = []
 
   const storage = {
     async write(ownerId: string, fileId: string) {
@@ -39,6 +40,7 @@ function fakes(
     async remove(ownerId: string, fileId: string) {
       if (overrides.removeFails) throw new Error('EACCES: permission denied')
       removed.push(`${ownerId}/${fileId}`)
+      events.push(`file removed ${fileId}`)
       const index = written.indexOf(`${ownerId}/${fileId}`)
       if (index >= 0) written.splice(index, 1)
     },
@@ -62,7 +64,17 @@ function fakes(
     },
     async delete({ where }: { where: { id: string } }) {
       const index = targetRows.findIndex((row) => row.id === where.id)
+      events.push(`row deleted ${where.id}`)
       return targetRows.splice(index, 1)[0]
+    },
+    async deleteMany({ where }: { where: { id: string; clientId: string } }) {
+      const index = targetRows.findIndex(
+        (row) => row.id === where.id && row.clientId === where.clientId,
+      )
+      if (index < 0) return { count: 0 }
+      targetRows.splice(index, 1)
+      events.push(`row deleted ${where.id}`)
+      return { count: 1 }
     },
   })
 
@@ -99,6 +111,7 @@ function fakes(
     removed,
     rows,
     audits,
+    events,
   }
 }
 
@@ -111,7 +124,7 @@ describe('ActivityDocumentsService ordering and error handling', () => {
     expect(rows).toHaveLength(0)
   })
 
-  it('removes nothing when the row swap fails', async () => {
+  it('removes only the new file when the row swap fails', async () => {
     const { service, rows, removed } = fakes()
     const first = await service.replaceCurrent(CLIENT_ID, file)
 
@@ -137,7 +150,9 @@ describe('ActivityDocumentsService ordering and error handling', () => {
       }),
     ).rejects.toThrow(/transaction failed/)
 
-    expect(failing.removed).toHaveLength(0)
+    expect(failing.removed).toHaveLength(1)
+    expect(failing.removed[0]).not.toContain(first.id)
+    expect(failing.written).toHaveLength(0)
     expect(failing.rows).toHaveLength(1)
     expect(failing.rows[0]?.id).toBe(first.id)
     expect(removed).toHaveLength(0)
@@ -170,5 +185,14 @@ describe('ActivityDocumentsService ordering and error handling', () => {
 
     expect(rows).toHaveLength(0)
     expect(loggerError).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes the row before the file', async () => {
+    const { service, events } = fakes()
+    const created = await service.add(CLIENT_ID, { kind: 'START' }, file)
+
+    await service.remove(CLIENT_ID, created.id)
+
+    expect(events).toEqual([`row deleted ${created.id}`, `file removed ${created.id}`])
   })
 })

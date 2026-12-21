@@ -93,6 +93,36 @@ function downloadRaw(clientId: string, id: string) {
     })
 }
 
+/**
+ * Holds a row lock on one document until `waiters` other backends are blocked
+ * on a lock, so concurrent requests reliably overlap instead of by luck.
+ */
+async function whileDocumentLocked<T>(
+  id: string,
+  waiters: number,
+  start: () => Promise<T>,
+): Promise<T> {
+  let pending!: Promise<T>
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "ActivityDocument" WHERE "id" = ${id}::uuid FOR UPDATE`
+      pending = start()
+      const deadline = Date.now() + 10_000
+      for (;;) {
+        const [row] = await prisma.$queryRaw<Array<{ blocked: number }>>`
+          SELECT count(*)::int AS blocked FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND datname = current_database()`
+        const blocked = row?.blocked ?? 0
+        if (blocked >= waiters) break
+        if (Date.now() > deadline) throw new Error(`only ${blocked} of ${waiters} requests blocked`)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+    },
+    { timeout: 15_000 },
+  )
+  return pending
+}
+
 function dateOffsetDays(days: number): string {
   const date = new Date()
   date.setUTCDate(date.getUTCDate() + days)
@@ -239,6 +269,46 @@ describe('activity documents API', () => {
 
     await downloadRaw(clientId, created.body.id).expect(404)
     expect(await readdir(join(process.env.ATTACHMENTS_DIR!, clientId))).toEqual([])
+  })
+
+  it('answers one delete and refuses the other when two delete the same document', async () => {
+    const clientId = await aProfile('507111130')
+    const created = await addDocument(clientId, { kind: 'START' }, PDF, 'inicio.pdf').expect(201)
+    const deleteIt = () =>
+      request(app.getHttpServer())
+        .delete(`${baseUrl(clientId)}/${created.body.id}`)
+        .set('Cookie', cookie)
+        .set('X-Requested-With', 'ledger-hq')
+
+    const [first, second] = await whileDocumentLocked(created.body.id, 2, () =>
+      Promise.all([deleteIt().then((r) => r), deleteIt().then((r) => r)]),
+    )
+
+    expect([first.status, second.status].sort()).toEqual([204, 404])
+    expect(await prisma.activityDocument.count({ where: { clientId } })).toBe(0)
+    expect(await readdir(join(process.env.ATTACHMENTS_DIR!, clientId))).toEqual([])
+  })
+
+  it('never answers 500 when the current situation is deleted while it is replaced', async () => {
+    const clientId = await aProfile('507111131')
+    const first = await putCurrent(clientId, PDF, 'situacao-1.pdf').expect(200)
+
+    const [replaced, deleted] = await whileDocumentLocked(first.body.id, 2, () =>
+      Promise.all([
+        putCurrent(clientId, PDF_2, 'situacao-2.pdf').then((response) => response),
+        request(app.getHttpServer())
+          .delete(`${baseUrl(clientId)}/${first.body.id}`)
+          .set('Cookie', cookie)
+          .set('X-Requested-With', 'ledger-hq')
+          .then((response) => response),
+      ]),
+    )
+
+    expect(replaced.status).toBe(200)
+    expect([204, 404]).toContain(deleted.status)
+    const currents = await prisma.activityDocument.findMany({ where: { clientId, kind: 'CURRENT' } })
+    expect(currents.map((row) => row.id)).toEqual([replaced.body.id])
+    expect(await readdir(join(process.env.ATTACHMENTS_DIR!, clientId))).toEqual([replaced.body.id])
   })
 
   it('finds a document only under its own profile', async () => {
