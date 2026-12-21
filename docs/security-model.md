@@ -51,6 +51,15 @@ server itself. Neither is part of what this section covers.
   has while making it unreadable in exactly the recovery scenario backups
   exist for. The nightly backup copy *is* encrypted (`age`,
   `docker/backup.sh`); the live volume is not.
+- **Activity documents stored on the server, in plaintext.** Activity
+  documents on the fiscal profile (start, change, and current situation) are
+  written to the same `attachments-data` volume in plaintext like receipts,
+  and are included in the `age`-encrypted nightly backup. They may hold more
+  personal data than a receipt (for example, an address or an IBAN), and the
+  production host has no full-disk encryption, so whoever takes the server
+  can read them. A replaced or deleted document leaves the server at once,
+  but stays in earlier backups: for 30 days locally, and offsite until
+  removed by hand, because `docker/backup.sh` does not prune the remote.
 - **A compromised server serving malicious JavaScript to an unlocked
   session.** The server delivers the application's own code; if that code
   is malicious, it runs with whatever key material the session holds

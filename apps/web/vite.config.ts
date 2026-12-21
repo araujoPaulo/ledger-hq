@@ -82,6 +82,14 @@ export default defineConfig({
             handler: 'NetworkOnly' as const,
           },
           {
+            // Same reason and same ordering constraint as the receipts rule above.
+            // The list route stays on NetworkFirst: names and dates are metadata of the kind already cached.
+            urlPattern: ({ url, request }) =>
+              /^\/api\/v1\/clients\/[^/]+\/fiscal-profile\/activity-documents\/[^/]+$/.test(url.pathname) &&
+              request.method === 'GET',
+            handler: 'NetworkOnly' as const,
+          },
+          {
             // Reads degrade to the last known state, clearly marked as stale.
             urlPattern: ({ url, request }) =>
               url.pathname.startsWith('/api/v1') && request.method === 'GET',

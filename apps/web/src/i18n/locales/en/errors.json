@@ -63,5 +63,9 @@
     "type_not_allowed": "Only PDF, PNG and JPEG files are accepted.",
     "too_large": "The file is over the 10 MiB limit.",
     "file_missing": "This attachment's file is not on the server. The record was kept so you know what needs fetching again."
+  },
+  "activity_documents": {
+    "start_exists": "This profile already has a start declaration. Delete it first to replace it.",
+    "date_in_future": "The date cannot be in the future."
   }
 }

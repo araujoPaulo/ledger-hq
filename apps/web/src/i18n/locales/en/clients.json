@@ -60,5 +60,46 @@
     "empty": "No fiscal profile yet. Without one, the generator proposes no obligations.",
     "setUp": "Set up",
     "openActivityCompany": "A company always has open activity."
+  },
+  "activityDocuments": {
+    "title": "Activity declarations",
+    "add": "Add",
+    "current": "Current situation",
+    "history": "History",
+    "kind": {
+      "START": "Start",
+      "CHANGE": "Change"
+    },
+    "none": "No documents yet.",
+    "startServesAsCurrent": "The start declaration, while there are no changes.",
+    "missing": "Missing",
+    "missingHint": "There are changes; attach the current situation.",
+    "outdated": "May be out of date: there is a change from {{date}}.",
+    "attachCurrent": "Attach",
+    "attachCurrentNamed": "Attach current situation",
+    "replaceCurrent": "Replace",
+    "replaceCurrentNamed": "Replace current situation",
+    "download": "Download {{filename}}",
+    "delete": "Delete {{filename}}",
+    "confirmDeleteAction": "Delete for good",
+    "confirmDeleteNamed": "Delete {{filename}} for good",
+    "hint": "PDF, PNG or JPEG, up to 10 MiB.",
+    "form": {
+      "title": "Add a declaration",
+      "kind": "Type",
+      "changedOn": "Date of the change",
+      "file": "Choose a file",
+      "fileRequired": "Choose a file.",
+      "dateRequired": "Enter the date of the change."
+    },
+    "profile": {
+      "label": "Start of activity declaration",
+      "attachNamed": "Attach the start of activity declaration",
+      "pending": "Not saved yet",
+      "clear": "Remove",
+      "clearNamed": "Remove {{filename}} from the selection",
+      "notSaved": "The profile was saved, but the document was not.",
+      "notSavedHint": "Save again to retry the upload, or remove the file."
+    }
   }
 }

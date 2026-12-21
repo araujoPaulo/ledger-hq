@@ -82,6 +82,12 @@ enum PaymentMethod {
   OTHER
 }
 
+enum ActivityDocumentKind {
+  START
+  CHANGE
+  CURRENT
+}
+
 model User {
   id                      String    @id @db.Uuid
   email                   String    @unique
@@ -156,8 +162,26 @@ model FiscalProfile {
   startedAt       DateTime  @db.Date
   /// Optional user-chosen date, between startedAt and the day it was set, from which the generator proposes obligations.
   obligationsFrom DateTime? @db.Date
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
-  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+  client            Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  activityDocuments ActivityDocument[]
+}
+
+model ActivityDocument {
+  id          String               @id @db.Uuid
+  clientId    String               @db.Uuid
+  kind        ActivityDocumentKind
+  /// CHANGE only: the day the change took effect.
+  changedOn   DateTime?            @db.Date
+  filename    String
+  contentType String
+  sizeBytes   Int
+  sha256      String
+  uploadedAt  DateTime             @default(now()) @db.Timestamptz(3)
+
+  fiscalProfile FiscalProfile @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+
+  @@index([clientId])
 }
 
 model Employment {

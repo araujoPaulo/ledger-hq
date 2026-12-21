@@ -610,3 +610,92 @@ describe('ObligationAttachment', () => {
     ).rejects.toThrow()
   })
 })
+
+describe('activity documents', () => {
+  async function aProfile(taxId: string): Promise<string> {
+    const clientId = await createCompany(taxId)
+    await prisma.fiscalProfile.create({
+      data: {
+        clientId,
+        hasOpenActivity: true,
+        vatRegime: 'MONTHLY',
+        incomeTax: 'CIT',
+        hasEmployees: false,
+        hasWithholding: false,
+        isVatCashBasis: false,
+        startedAt: new Date('2024-03-01T00:00:00Z'),
+      },
+    })
+    return clientId
+  }
+
+  function docData(
+    clientId: string,
+    kind: 'START' | 'CHANGE' | 'CURRENT',
+    changedOn: string | null = kind === 'CHANGE' ? '2026-05-10' : null,
+  ) {
+    return {
+      id: uuidv7(),
+      clientId,
+      kind,
+      changedOn: changedOn === null ? null : new Date(`${changedOn}T00:00:00Z`),
+      filename: 'doc.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 10,
+      sha256: 'a'.repeat(64),
+    }
+  }
+
+  it('rejects a second START for one profile', async () => {
+    const clientId = await aProfile('508333331')
+    await prisma.activityDocument.create({ data: docData(clientId, 'START') })
+
+    await expect(prisma.activityDocument.create({ data: docData(clientId, 'START') })).rejects.toThrow(
+      /ActivityDocument_one_start_and_one_current/,
+    )
+  })
+
+  it('rejects a second CURRENT for one profile', async () => {
+    const clientId = await aProfile('508333332')
+    await prisma.activityDocument.create({ data: docData(clientId, 'CURRENT') })
+
+    await expect(prisma.activityDocument.create({ data: docData(clientId, 'CURRENT') })).rejects.toThrow(
+      /ActivityDocument_one_start_and_one_current/,
+    )
+  })
+
+  it('accepts two CHANGE documents for one profile', async () => {
+    const clientId = await aProfile('508333333')
+    await prisma.activityDocument.create({ data: docData(clientId, 'CHANGE', '2025-01-10') })
+
+    await expect(
+      prisma.activityDocument.create({ data: docData(clientId, 'CHANGE', '2026-05-10') }),
+    ).resolves.toBeDefined()
+  })
+
+  it('rejects a CHANGE without changedOn', async () => {
+    const clientId = await aProfile('508333334')
+
+    await expect(prisma.activityDocument.create({ data: docData(clientId, 'CHANGE', null) })).rejects.toThrow(
+      /activity_document_changed_on/,
+    )
+  })
+
+  it('rejects a START with changedOn', async () => {
+    const clientId = await aProfile('508333335')
+
+    await expect(prisma.activityDocument.create({ data: docData(clientId, 'START', '2024-03-01') })).rejects.toThrow(
+      /activity_document_changed_on/,
+    )
+  })
+
+  it('deletes documents when the fiscal profile is deleted', async () => {
+    const clientId = await aProfile('508333336')
+    await prisma.activityDocument.create({ data: docData(clientId, 'START') })
+    await prisma.activityDocument.create({ data: docData(clientId, 'CHANGE', '2026-05-10') })
+
+    await prisma.fiscalProfile.delete({ where: { clientId } })
+
+    expect(await prisma.activityDocument.count({ where: { clientId } })).toBe(0)
+  })
+})

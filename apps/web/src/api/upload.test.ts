@@ -46,6 +46,27 @@ describe('apiUpload', () => {
     expect(body.get('file')).toBe(file)
   })
 
+  it('sends a PUT when asked to', async () => {
+    const fetchMock = stubFetch({ ok: true, status: 200, json: async () => ({}) })
+
+    await apiUpload('/clients/1/fiscal-profile/activity-documents/current', file, { method: 'PUT' })
+
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('PUT')
+  })
+
+  it('sends text fields beside the file', async () => {
+    const fetchMock = stubFetch({ ok: true, status: 201, json: async () => ({}) })
+
+    await apiUpload('/clients/1/fiscal-profile/activity-documents', file, {
+      fields: { kind: 'CHANGE', changedOn: '2026-05-10' },
+    })
+
+    const body = fetchMock.mock.calls[0]?.[1]?.body as FormData
+    expect(body.get('kind')).toBe('CHANGE')
+    expect(body.get('changedOn')).toBe('2026-05-10')
+    expect(body.get('file')).toBe(file)
+  })
+
   it('throws the server code, not a generic failure', async () => {
     stubFetch({
       ok: false,

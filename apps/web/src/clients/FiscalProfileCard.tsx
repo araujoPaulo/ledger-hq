@@ -11,6 +11,7 @@ import { Badge, Button, Card, DataList, Dialog, Skeleton } from '../ui'
 import { getFiscalProfile } from './api'
 import type { FiscalProfileResponse } from './api'
 import { FiscalProfileForm } from './FiscalProfileForm'
+import { ActivityDocumentsCard } from './ActivityDocumentsCard'
 
 /** A list of four "No"s says nothing: only the flags that are on are shown. */
 const FLAGS = ['hasOpenActivity', 'hasEmployees', 'hasWithholding', 'isVatCashBasis'] as const
@@ -72,46 +73,54 @@ export function FiscalProfileCard({ clientId, kind }: { clientId: string; kind: 
   const canEdit = !profile.isPending && !failed
 
   return (
-    <section aria-labelledby={titleId}>
-      <Card className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id={titleId} className="text-base font-semibold">
-            {t('clients:profile.title')}
-          </h2>
-          {canEdit && (
-            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-              {missing ? t('clients:profile.setUp') : t('common:actions.edit')}
-            </Button>
-          )}
-        </div>
-
-        {profile.isPending ? (
-          <div className="flex flex-col gap-4" aria-busy="true">
-            <Skeleton height="0.875rem" />
-            <Skeleton height="0.875rem" />
-            <Skeleton width="60%" height="0.875rem" />
+    <>
+      <section aria-labelledby={titleId}>
+        <Card className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id={titleId} className="text-base font-semibold">
+              {t('clients:profile.title')}
+            </h2>
+            {canEdit && (
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                {missing ? t('clients:profile.setUp') : t('common:actions.edit')}
+              </Button>
+            )}
           </div>
-        ) : failed ? (
-          <ErrorMessage error={profile.error} />
-        ) : missing || profile.data === undefined ? (
-          <p className="text-sm font-normal text-muted">{t('clients:profile.empty')}</p>
-        ) : (
-          <ProfileView profile={profile.data} />
-        )}
-      </Card>
 
-      <Dialog open={editing} onOpenChange={setEditing}>
-        {canEdit && (
-          <Dialog.Content title={t('clients:profile.title')}>
-            <FiscalProfileForm
-              clientId={clientId}
-              kind={kind}
-              initial={profile.data ?? null}
-              onSaved={() => setEditing(false)}
-            />
-          </Dialog.Content>
-        )}
-      </Dialog>
-    </section>
+          {profile.isPending ? (
+            <div className="flex flex-col gap-4" aria-busy="true">
+              <Skeleton height="0.875rem" />
+              <Skeleton height="0.875rem" />
+              <Skeleton width="60%" height="0.875rem" />
+            </div>
+          ) : failed ? (
+            <ErrorMessage error={profile.error} />
+          ) : missing || profile.data === undefined ? (
+            <p className="text-sm font-normal text-muted">{t('clients:profile.empty')}</p>
+          ) : (
+            <ProfileView profile={profile.data} />
+          )}
+        </Card>
+
+        <Dialog open={editing} onOpenChange={setEditing}>
+          {/* Keep the form mounted once opened even if the profile query refetches
+              back to pending behind the dialog (e.g. returning from a phone's file picker). */}
+          {(editing || canEdit) && (
+            <Dialog.Content title={t('clients:profile.title')}>
+              <FiscalProfileForm
+                clientId={clientId}
+                kind={kind}
+                initial={profile.data ?? null}
+                onSaved={() => setEditing(false)}
+              />
+            </Dialog.Content>
+          )}
+        </Dialog>
+      </section>
+
+      {profile.data !== undefined && (
+        <ActivityDocumentsCard clientId={clientId} startedAt={profile.data.startedAt} />
+      )}
+    </>
   )
 }

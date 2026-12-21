@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 
 const MASTER_PASSWORD = 'a sufficiently long master password'
@@ -123,4 +124,91 @@ test('switches language without losing the page', async ({ page }) => {
   // Sign-in or, on a fresh install, account setup — both now in English.
   await expect(page.getByRole('heading', { level: 1, name: /^sign in$|^set up your account$/i })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB')
+})
+
+test('keeps a fiscal profile\'s activity documents, and keeps them out of the service-worker cache', async ({ page }) => {
+  const minimalPdf = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n')
+
+  await page.goto('/')
+  await page.getByLabel(/email/i).fill('paulo@example.com')
+  await page.getByLabel(/^palavra-passe mestra$/i).fill(MASTER_PASSWORD)
+  const confirmPasswordField = page.getByLabel(/confirma/i)
+  if (await confirmPasswordField.isVisible().catch(() => false)) {
+    await confirmPasswordField.fill(MASTER_PASSWORD)
+  }
+  await page.getByRole('button', { name: /criar|entrar/i }).click()
+  await expect(page.getByRole('navigation').getByRole('link', { name: /clientes/i })).toBeVisible()
+
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await page.getByRole('link', { name: /^criar$/i }).first().click()
+  await page.getByLabel(/tipo/i).selectOption('COMPANY')
+  await page.getByLabel(/^nome$/i).fill('Padaria Central Declarações, Lda.')
+  await page.getByLabel(/^nif$/i).fill('507555589')
+  await page.getByRole('button', { name: /^criar$/i }).click()
+  await expect(page.getByText('Padaria Central Declarações, Lda.')).toBeVisible()
+
+  // 1. Create the fiscal profile with the start document attached.
+  await page.getByRole('button', { name: /^preencher$/i }).click()
+  const profileDialog = page.getByRole('dialog', { name: /perfil fiscal/i })
+  await profileDialog.getByLabel(/anexar declaração de início/i).setInputFiles({
+    name: 'Declaração de início.pdf',
+    mimeType: 'application/pdf',
+    buffer: minimalPdf,
+  })
+  await profileDialog.getByRole('button', { name: /^guardar$/i }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // 2. Reload: start declaration serves as the current situation.
+  await page.reload()
+  const docsCard = page.getByRole('region', { name: /declarações de atividade/i })
+  const currentRegion = docsCard.getByRole('region', { name: /situação atual/i })
+  await expect(currentRegion.getByRole('link', { name: /transferir declaração de início\.pdf/i })).toBeVisible()
+  await expect(currentRegion.getByText('Declaração de início, enquanto não houver alterações.')).toBeVisible()
+
+  // 3. Add a change with the default date: current situation becomes missing.
+  await docsCard.getByRole('button', { name: /^adicionar$/i }).click()
+  const addDialog = page.getByRole('dialog', { name: /adicionar declaração/i })
+  await addDialog.getByLabel(/escolher ficheiro/i).setInputFiles({
+    name: 'alteracao.pdf',
+    mimeType: 'application/pdf',
+    buffer: minimalPdf,
+  })
+  await addDialog.getByRole('button', { name: /^guardar$/i }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(currentRegion.getByText('Em falta')).toBeVisible()
+
+  // 4. Attach the current situation document.
+  await currentRegion.getByLabel(/anexar situação atual/i).setInputFiles({
+    name: 'situacao.pdf',
+    mimeType: 'application/pdf',
+    buffer: minimalPdf,
+  })
+  const currentLink = currentRegion.getByRole('link', { name: /transferir situacao\.pdf/i })
+  await expect(currentLink).toBeVisible()
+
+  // 5. Verify download headers and bytes via APIRequestContext.
+  const href = await currentLink.getAttribute('href')
+  const downloaded = await page.request.get(href!)
+  expect(downloaded.status()).toBe(200)
+  expect(downloaded.headers()['content-type']).toContain('application/pdf')
+  expect(downloaded.headers()['content-disposition']).toContain("filename*=UTF-8''situacao.pdf")
+
+  // 6. Verify the controlling service worker does not cache the document.
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 20_000 })
+  const swFetchOk = await page.evaluate(async (url) => {
+    const response = await fetch(url)
+    return response.ok
+  }, href!)
+  expect(swFetchOk).toBe(true)
+
+  const cachedUrls = await page.evaluate(async () => {
+    const names = await caches.keys()
+    const urls: string[] = []
+    for (const name of names) {
+      const cache = await caches.open(name)
+      for (const request of await cache.keys()) urls.push(request.url)
+    }
+    return urls
+  })
+  expect(cachedUrls.filter((url) => /activity-documents\/[^/]+$/.test(url))).toEqual([])
 })

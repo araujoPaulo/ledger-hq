@@ -17,6 +17,15 @@ import { validateClientSearch } from './clientTabs'
 
 const getFiscalProfile = vi.hoisted(() => vi.fn())
 vi.mock('./api', () => ({ getFiscalProfile, putFiscalProfile: vi.fn() }))
+vi.mock('./activityDocumentsApi', () => ({
+  activityDocumentsKey: (clientId: string) => ['activity-documents', clientId] as const,
+  activityDocumentUrl: (clientId: string, id: string) =>
+    `/api/v1/clients/${clientId}/fiscal-profile/activity-documents/${id}`,
+  listActivityDocuments: vi.fn().mockResolvedValue([]),
+  addActivityDocument: vi.fn(),
+  replaceCurrentSituation: vi.fn(),
+  deleteActivityDocument: vi.fn(),
+}))
 const listObligations = vi.hoisted(() => vi.fn())
 vi.mock('../obligations/api', () => ({ listObligations }))
 const getClientLedger = vi.hoisted(() => vi.fn())

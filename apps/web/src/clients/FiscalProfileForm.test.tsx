@@ -1,17 +1,28 @@
 import type { ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import i18next from 'i18next'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_ATTACHMENT_BYTES } from '@ledger-hq/domain'
 import { initI18n } from '../i18n'
 import { ApiError } from '../api/client'
 import { Dialog } from '../ui'
 
 const getFiscalProfile = vi.hoisted(() => vi.fn())
 const putFiscalProfile = vi.hoisted(() => vi.fn())
+const addActivityDocument = vi.hoisted(() => vi.fn())
 vi.mock('./api', () => ({ getFiscalProfile, putFiscalProfile }))
+vi.mock('./activityDocumentsApi', () => ({
+  activityDocumentsKey: (clientId: string) => ['activity-documents', clientId] as const,
+  activityDocumentUrl: (clientId: string, id: string) =>
+    `/api/v1/clients/${clientId}/fiscal-profile/activity-documents/${id}`,
+  listActivityDocuments: vi.fn().mockResolvedValue([]),
+  addActivityDocument,
+  replaceCurrentSituation: vi.fn(),
+  deleteActivityDocument: vi.fn(),
+}))
 
 const { FiscalProfileForm } = await import('./FiscalProfileForm')
 const { FiscalProfileCard } = await import('./FiscalProfileCard')
@@ -32,13 +43,13 @@ function wrap(children: ReactNode) {
 
 // The form's footer is a Dialog.Footer with a Dialog.Close, so it only ever
 // renders inside a dialog — the tests put it in one.
-function renderForm(kind: 'COMPANY' | 'INDIVIDUAL') {
+function renderForm(kind: 'COMPANY' | 'INDIVIDUAL', initial: typeof profile | null = null) {
   const onSaved = vi.fn()
   render(
     wrap(
       <Dialog open>
         <Dialog.Content title="Perfil fiscal">
-          <FiscalProfileForm clientId="1" kind={kind} initial={null} onSaved={onSaved} />
+          <FiscalProfileForm clientId="1" kind={kind} initial={initial} onSaved={onSaved} />
         </Dialog.Content>
       </Dialog>,
     ),
@@ -46,12 +57,23 @@ function renderForm(kind: 'COMPANY' | 'INDIVIDUAL') {
   return { onSaved }
 }
 
+const pdf = new File(['%PDF-1.7'], 'inicio.pdf', { type: 'application/pdf' })
+const startDocument = {
+  id: 'doc-start',
+  kind: 'START' as const,
+  changedOn: null,
+  filename: 'inicio.pdf',
+  contentType: 'application/pdf',
+  sizeBytes: pdf.size,
+  uploadedAt: '2026-09-01T10:00:00.000Z',
+}
+
 const profile = {
   clientId: '1',
   updatedAt: '2026-09-01T10:00:00.000Z',
   hasOpenActivity: true,
-  vatRegime: 'MONTHLY',
-  incomeTax: 'CIT',
+  vatRegime: 'MONTHLY' as const,
+  incomeTax: 'CIT' as const,
   hasEmployees: true,
   hasWithholding: false,
   isVatCashBasis: false,
@@ -62,6 +84,11 @@ const profile = {
 beforeEach(() => {
   getFiscalProfile.mockReset()
   putFiscalProfile.mockReset()
+  addActivityDocument.mockReset()
+})
+
+afterEach(() => {
+  focusManager.setFocused(undefined)
 })
 
 describe('FiscalProfileForm', () => {
@@ -156,6 +183,94 @@ describe('FiscalProfileForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/não pode ser posterior a hoje/i)
     expect(screen.getByRole('button', { name: /^guardar$/i })).toBeDisabled()
   })
+
+  it('offers the start document only when creating', () => {
+    const { unmount } = render(
+      wrap(
+        <Dialog open>
+          <Dialog.Content title="Perfil fiscal">
+            <FiscalProfileForm clientId="1" kind="COMPANY" initial={null} onSaved={vi.fn()} />
+          </Dialog.Content>
+        </Dialog>,
+      ),
+    )
+    expect(screen.getByLabelText(/anexar declaração de início/i)).toBeInTheDocument()
+
+    unmount()
+    renderForm('COMPANY', profile)
+    expect(screen.queryByLabelText(/anexar declaração de início/i)).not.toBeInTheDocument()
+  })
+
+  it('saves without uploading when no file was chosen', async () => {
+    putFiscalProfile.mockResolvedValue(profile)
+    const { onSaved } = renderForm('COMPANY')
+
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(addActivityDocument).not.toHaveBeenCalled()
+  })
+
+  it('saves the profile first, then uploads the start document', async () => {
+    putFiscalProfile.mockResolvedValue(profile)
+    addActivityDocument.mockResolvedValue(startDocument)
+    const { onSaved } = renderForm('COMPANY')
+
+    await userEvent.upload(screen.getByLabelText(/anexar declaração de início/i), pdf)
+    expect(addActivityDocument).not.toHaveBeenCalled()
+    expect(putFiscalProfile).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(addActivityDocument).toHaveBeenCalledWith('1', pdf, { kind: 'START' })
+    expect(putFiscalProfile.mock.invocationCallOrder[0]).toBeLessThan(
+      addActivityDocument.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  it('clears the selection', async () => {
+    putFiscalProfile.mockResolvedValue(profile)
+    renderForm('COMPANY')
+
+    const input = screen.getByLabelText(/anexar declaração de início/i)
+    await userEvent.upload(input, pdf)
+    expect(screen.getByText('inicio.pdf')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retirar inicio.pdf da seleção' }))
+    expect(screen.queryByText('inicio.pdf')).not.toBeInTheDocument()
+    expect(input).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+    await waitFor(() => expect(putFiscalProfile).toHaveBeenCalledTimes(1))
+    expect(addActivityDocument).not.toHaveBeenCalled()
+  })
+
+  it('refuses an oversized file on selection', async () => {
+    putFiscalProfile.mockResolvedValue(profile)
+    renderForm('COMPANY')
+
+    const oversized = new File([new Uint8Array(MAX_ATTACHMENT_BYTES + 1)], 'grande.pdf', { type: 'application/pdf' })
+    await userEvent.upload(screen.getByLabelText(/anexar declaração de início/i), oversized)
+
+    expect(await screen.findByText('O ficheiro excede o limite de 10 MiB.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+    await waitFor(() => expect(putFiscalProfile).toHaveBeenCalledTimes(1))
+    expect(addActivityDocument).not.toHaveBeenCalled()
+  })
+
+  it('does not upload when the profile itself fails to save', async () => {
+    putFiscalProfile.mockRejectedValue(new ApiError('common.internal_error', {}, 500))
+    renderForm('COMPANY')
+
+    await userEvent.upload(screen.getByLabelText(/anexar declaração de início/i), pdf)
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+
+    expect(await screen.findByText(/ocorreu um erro no servidor/i)).toBeInTheDocument()
+    expect(addActivityDocument).not.toHaveBeenCalled()
+    expect(screen.getByText('inicio.pdf')).toBeInTheDocument()
+    expect(screen.queryByText('O perfil foi guardado, mas o documento não.')).not.toBeInTheDocument()
+  })
 })
 
 describe('FiscalProfileCard', () => {
@@ -241,5 +356,55 @@ describe('FiscalProfileCard', () => {
     expect(await within(dialog).findByText(/ocorreu um erro no servidor/i)).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Perfil fiscal' })).toBeInTheDocument()
     expect(within(dialog).getByLabelText(/regime de iva/i)).toHaveValue('QUARTERLY')
+  })
+
+  it('shows the documents card only once a profile exists', async () => {
+    getFiscalProfile.mockRejectedValue(new ApiError('common.not_found', {}, 404))
+    const { unmount } = render(wrap(<FiscalProfileCard clientId="1" kind="COMPANY" />))
+
+    expect(await screen.findByText(/ainda não há perfil fiscal/i)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Declarações de atividade' })).not.toBeInTheDocument()
+
+    unmount()
+    getFiscalProfile.mockResolvedValue(profile)
+    renderCard()
+
+    expect(await screen.findByRole('heading', { name: 'Declarações de atividade' })).toBeInTheDocument()
+  })
+
+  it('keeps the dialog and the file when the upload fails, and retries', async () => {
+    getFiscalProfile.mockRejectedValue(new ApiError('common.not_found', {}, 404))
+    putFiscalProfile.mockResolvedValue(profile)
+    addActivityDocument
+      .mockRejectedValueOnce(new ApiError('common.offline', {}, 0))
+      .mockResolvedValueOnce(startDocument)
+    renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: /^preencher$/i }))
+    await userEvent.upload(screen.getByLabelText(/anexar declaração de início/i), pdf)
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+
+    expect(await screen.findByText('O perfil foi guardado, mas o documento não.')).toBeInTheDocument()
+    expect(screen.getByText('inicio.pdf')).toBeInTheDocument()
+    // The card behind the dialog already shows the saved profile.
+    expect(screen.queryByText(/ainda não há perfil fiscal/i)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /^guardar$/i }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(addActivityDocument).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the chosen file when the profile refetches behind the dialog', async () => {
+    getFiscalProfile.mockRejectedValueOnce(new ApiError('common.not_found', {}, 404))
+    getFiscalProfile.mockReturnValue(new Promise(() => undefined))
+    renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: /^preencher$/i }))
+    await userEvent.upload(screen.getByLabelText(/anexar declaração de início/i), pdf)
+
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(() => expect(getFiscalProfile).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('inicio.pdf')).toBeInTheDocument()
   })
 })

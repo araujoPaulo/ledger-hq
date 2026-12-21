@@ -4,10 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { CircleAlert } from 'lucide-react'
 import { INCOME_TAX_VALUES, VAT_REGIME_VALUES, checkFiscalProfileConsistency } from '@ledger-hq/domain'
 import type { ClientKind, FiscalProfileInput, IncomeTax, VatRegime } from '@ledger-hq/domain'
+import { ApiError } from '../api/client'
 import { ErrorMessage, translateErrorCode } from '../shell/ErrorMessage'
 import { Button, Callout, Checkbox, Dialog, Input, Select } from '../ui'
 import { putFiscalProfile } from './api'
 import type { FiscalProfileResponse } from './api'
+import { activityDocumentsKey, addActivityDocument } from './activityDocumentsApi'
+import { StartDocumentField } from './StartDocumentField'
 
 type Props = {
   clientId: string
@@ -67,6 +70,10 @@ export function FiscalProfileForm({ clientId, kind, initial, onSaved }: Props) {
   const { t: tError } = useTranslation('errors')
   const queryClient = useQueryClient()
 
+  const [creating] = useState(initial === null)
+  const [file, setFile] = useState<File | null>(null)
+  const [uploadError, setUploadError] = useState<unknown>(null)
+
   const [values, setValues] = useState<FiscalProfileInput>(() =>
     initial ? toInput(initial) : defaultsFor(kind),
   )
@@ -77,10 +84,26 @@ export function FiscalProfileForm({ clientId, kind, initial, onSaved }: Props) {
   const violations = checkFiscalProfileConsistency(kind, values, today)
 
   const mutation = useMutation({
-    mutationFn: (input: FiscalProfileInput) => putFiscalProfile(clientId, input),
-    onSuccess: async () => {
+    mutationFn: async (input: FiscalProfileInput): Promise<boolean> => {
+      setUploadError(null)
+      const saved = await putFiscalProfile(clientId, input)
+      // Written, not refetched: if the upload fails for lack of network, a refetch
+      // would fail too and replace the saved profile with an error.
+      queryClient.setQueryData(['fiscal-profile', clientId], saved)
+      void queryClient.invalidateQueries({ queryKey: ['obligations-preview', clientId] })
+      if (file === null) return true
+      try {
+        await addActivityDocument(clientId, file, { kind: 'START' })
+      } catch (error) {
+        setUploadError(error)
+        return false
+      }
+      void queryClient.invalidateQueries({ queryKey: activityDocumentsKey(clientId) })
+      return true
+    },
+    onSuccess: async (complete) => {
+      if (!complete) return
       await queryClient.invalidateQueries({ queryKey: ['fiscal-profile', clientId] })
-      await queryClient.invalidateQueries({ queryKey: ['obligations-preview', clientId] })
       onSaved()
     },
   })
@@ -165,6 +188,28 @@ export function FiscalProfileForm({ clientId, kind, initial, onSaved }: Props) {
           onChange={(event) => update('isVatCashBasis', event.target.checked)}
         />
       </div>
+
+      {creating && (
+        <StartDocumentField
+          file={file}
+          disabled={mutation.isPending}
+          onChange={(next) => {
+            setUploadError(null)
+            setFile(next)
+          }}
+        />
+      )}
+
+      {uploadError !== null && (
+        <Callout tone="danger" icon={CircleAlert} role="alert" title={t('clients:activityDocuments.profile.notSaved')}>
+          <p>
+            {uploadError instanceof ApiError
+              ? translateErrorCode(tError, uploadError.code, uploadError.params as Record<string, string>)
+              : tError('common.unexpected')}{' '}
+            {t('clients:activityDocuments.profile.notSavedHint')}
+          </p>
+        </Callout>
+      )}
 
       {violations.length > 0 && (
         <Callout tone="danger" icon={CircleAlert} role="alert">

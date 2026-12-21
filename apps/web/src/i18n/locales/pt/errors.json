@@ -63,5 +63,9 @@
     "type_not_allowed": "Só são aceites ficheiros PDF, PNG ou JPEG.",
     "too_large": "O ficheiro excede o limite de 10 MiB.",
     "file_missing": "O ficheiro deste anexo não está no servidor. O registo foi mantido para saberes o que era preciso voltar a obter."
+  },
+  "activity_documents": {
+    "start_exists": "Este perfil já tem declaração de início. Elimina-a primeiro para a substituir.",
+    "date_in_future": "A data não pode ser futura."
   }
 }
