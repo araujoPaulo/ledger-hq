@@ -33,6 +33,7 @@ async function readRows(rows: ExcelJS.CellValue[][]) {
 
 const text = (value: string) => ({ kind: 'text', text: value })
 const number = (value: number) => ({ kind: 'number', value })
+const boolean = (value: boolean) => ({ kind: 'boolean', value })
 
 describe('readSheet', () => {
   it('finds columns by header whatever their order, case, asterisk and spaces', async () => {
@@ -68,7 +69,19 @@ describe('readSheet', () => {
       [true, '   '],
     ])
     expect(rows[0]?.cells).toEqual({ name: text(' a '), taxId: number(501442600), born: { kind: 'date', iso: '1980-01-01' } })
-    expect(rows[1]?.cells).toEqual({ name: text('true'), taxId: text('   ') })
+    expect(rows[1]?.cells).toEqual({ name: boolean(true), taxId: text('   ') })
+  })
+
+  it('keeps a boolean apart from typed text, in rows, formulas and headers', async () => {
+    const result = await read([[...HEADERS, true], [false], [{ formula: '1=1', result: true }]])
+    expect(result).toEqual({
+      ok: true,
+      unknownHeaders: ['true'],
+      rows: [
+        { rowNumber: 2, cells: { name: boolean(false) } },
+        { rowNumber: 3, cells: { name: boolean(true) } },
+      ],
+    })
   })
 
   it('reads the same day west of UTC', async () => {

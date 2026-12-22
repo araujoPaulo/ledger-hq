@@ -31,7 +31,7 @@ export type ImportRow<T> = {
 /** The cell as text; empty for an empty or error cell. */
 function asText(cell: Cell | undefined): string {
   if (cell?.kind === 'text') return cell.text
-  if (cell?.kind === 'number') return String(cell.value)
+  if (cell?.kind === 'number' || cell?.kind === 'boolean') return String(cell.value)
   if (cell?.kind === 'date') return cell.iso
   return ''
 }

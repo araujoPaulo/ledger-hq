@@ -78,6 +78,9 @@ export function parseCredentialRows(
   })
 }
 
+/** Excel holds 15 digits: only a whole number within them can still be the digits that were typed. */
+const keepsDigits = (value: number) => Number.isInteger(value) && value >= 0 && value < 1e15
+
 /** Ignores case and surrounding spaces; of two platforms that match that way, the exact name wins. */
 function findPlatform(platforms: readonly PlatformResponse[], typed: string): PlatformResponse | undefined {
   const comparable = (name: string) => name.trim().toLowerCase()
@@ -99,10 +102,12 @@ function parseRow(
   }
   for (const { key } of columns) if (cells[key]?.kind === 'error') report(key, 'cell_error')
 
-  // Excel turns some typed text into a date, and what was typed cannot be recovered from it.
+  // Excel turns some typed text into a date, a boolean or a number, and what was typed cannot be recovered from it.
   for (const key of ['password', 'label', 'username', 'totpSecret'] as const) {
     if (cells[key]?.kind === 'date') report(key, 'invalid')
   }
+  const cell = cells.password
+  if (cell?.kind === 'boolean' || (cell?.kind === 'number' && !keepsDigits(cell.value))) report('password', 'invalid')
 
   const taxId = identifierText(cells.taxId)
   const client = known.clients.find((candidate) => candidate.taxId === taxId)
@@ -116,8 +121,9 @@ function parseRow(
   else if (!platform) report('platform', 'platform_not_found')
 
   // Never trimmed: spaces, even nothing but spaces, are part of a password.
-  const cell = cells.password
-  const password = cell?.kind === 'text' ? cell.text : cell?.kind === 'number' ? String(cell.value) : undefined
+  const digits = cell?.kind === 'number' && keepsDigits(cell.value) ? String(cell.value) : undefined
+  const password = cell?.kind === 'text' ? cell.text : digits
+  // A cell refused above already has its issue, which stands.
   if (password === undefined) report('password', 'required')
 
   const username = plainText(cells.username)
@@ -154,6 +160,6 @@ function parseRow(
         ? { clientId: client.id, platformId: platform.id, label: label.data, item: item.data }
         : null,
     issues,
-    warnings: cell?.kind === 'number' ? [{ header: 'Senha', code: 'password_was_number' }] : [],
+    warnings: digits === undefined ? [] : [{ header: 'Senha', code: 'password_was_number' }],
   }
 }

@@ -138,6 +138,30 @@ describe('parseCredentialRows', () => {
     expect(row.issues).toEqual([])
   })
 
+  it('accepts a number of up to 15 digits', () => {
+    for (const value of [0, 999999999999999]) {
+      expect(parse({ ...ROW, password: number(value) }).input?.item.password).toBe(String(value))
+    }
+  })
+
+  it('refuses a number that has certainly lost what was typed', () => {
+    for (const value of [1e21, 0.0000001, 12.5, -5, 1e15]) {
+      const row = parse({ ...ROW, password: number(value) })
+      expect(row.issues, String(value)).toEqual([{ header: 'Senha', code: 'invalid' }])
+      expect(row.warnings, String(value)).toEqual([])
+      expect(row.input).toBeNull()
+    }
+  })
+
+  it('refuses a password stored as a boolean, which reads as text in the other columns', () => {
+    const boolean: Cell = { kind: 'boolean', value: true }
+    const refused = parse({ ...ROW, password: boolean })
+    expect(refused.issues).toEqual([{ header: 'Senha', code: 'invalid' }])
+    expect(refused.input).toBeNull()
+    const row = parse({ ...ROW, label: boolean, username: boolean, totpSecret: boolean })
+    expect(row.input).toMatchObject({ label: 'true', item: { username: 'true', totpSecret: 'true' } })
+  })
+
   it('refuses a password stored as a date', () => {
     const row = parse({ ...ROW, password: DATE })
     expect(row.issues).toEqual([{ header: 'Senha', code: 'invalid' }])
@@ -274,6 +298,14 @@ describe('buildCredentialTemplate', () => {
     })
     const rows = await readBack(workbook)
     expect(rows.map((row) => row.input?.item.password)).toEqual(passwords)
+  })
+
+  it('refuses a password that Excel turned into a boolean', async () => {
+    const workbook = await load()
+    const row = workbook.getWorksheet('Credenciais')?.getRow(2)
+    if (!row) throw new Error('missing sheet')
+    row.values = ['509012345', 'Portal das Finanças', true]
+    expect((await readBack(workbook))[0]?.issues).toEqual([{ header: 'Senha', code: 'invalid' }])
   })
 
   it('builds a template whose own examples parse with no issues', async () => {

@@ -17,6 +17,7 @@ export type Cell =
   | { kind: 'text'; text: string } // untrimmed
   | { kind: 'number'; value: number }
   | { kind: 'date'; iso: string } // YYYY-MM-DD
+  | { kind: 'boolean'; value: boolean } // what Excel made of typed text such as `True`
   | { kind: 'error' }
 export type SheetRow<K extends string> = { rowNumber: number; cells: Partial<Record<K, Cell>> }
 
@@ -79,7 +80,8 @@ function findColumns<K extends string>(
 
   sheet.getRow(1).eachCell((excelCell, column) => {
     const cell = toCell(excelCell)
-    const header = cell?.kind === 'text' ? cell.text.trim() : cell?.kind === 'number' ? String(cell.value) : ''
+    const header =
+      cell?.kind === 'text' ? cell.text.trim() : cell && 'value' in cell ? String(cell.value) : ''
     if (header === '') return
     const known = spec.columns.find((c) => normalise(c.header) === normalise(header))
     if (!known) unknownHeaders.push(header)
@@ -108,7 +110,7 @@ function toCell(cell: ExcelCell): Cell | undefined {
 function fromValue(value: CellValue): Cell | undefined {
   if (value === null || value === undefined || value === '') return undefined
   if (typeof value === 'string') return { kind: 'text', text: value }
-  if (typeof value === 'boolean') return { kind: 'text', text: String(value) }
+  if (typeof value === 'boolean') return { kind: 'boolean', value }
   if (typeof value === 'number') return { kind: 'number', value }
   if (value instanceof Date) return fromDate(value)
   if ('richText' in value) return fromValue(value.richText.map((part) => part.text).join(''))
