@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { openVault } from './vault'
 
 const MASTER_PASSWORD = 'a sufficiently long master password'
 
-test('sets up the vault, adds a credential, and reads it back with the network disabled', async ({ page, context }) => {
+test('opens the vault, adds a credential, and reads it back with the network disabled', async ({ page, context }) => {
   await page.goto('/')
 
   // First run: bootstrap the account. Bootstrap only ever succeeds once per
@@ -39,26 +40,11 @@ test('sets up the vault, adds a credential, and reads it back with the network d
   await page.getByRole('button', { name: /^criar$/i }).click()
   await expect(page.getByText('Padaria Central Vault, Lda.')).toBeVisible()
 
-  // Set up the vault (re-enters the master password by design — see Task 12).
+  // Set up the vault, or unlock it when `import.spec.ts` already set it up.
   // `ClientFormPage` already navigated us to this client's detail page after
-  // "Criar", and its Credentials section (VaultUnlockGate) offers a link
-  // into vault setup from right here. The brief's original `page.goto('/vault/setup')`
-  // is a full browser navigation — it would tear down the in-memory JS module
-  // state (vault-session.ts's singleton) that `unlockVault()` sets a few lines
-  // below, silently re-locking the vault before the credential step and
-  // contradicting this very comment. Reaching the route via the app's own
-  // `<Link>` instead is a client-side route change, so that state survives.
-  // The vault prompt lives on the client's Credentials tab.
+  // "Criar", and its Credentials tab shows the vault prompt.
   await page.getByRole('tab', { name: /credenciais/i }).click()
-  await page.getByRole('link', { name: /configurar agora/i }).click()
-  await page.getByLabel(/confirma a tua palavra-passe/i).fill(MASTER_PASSWORD)
-  await page.getByRole('button', { name: /continuar/i }).click()
-  // The recovery code, one cell per five-character group.
-  const recoveryCode = page.getByRole('list', { name: /código de recuperação/i })
-  await expect(recoveryCode).toBeVisible()
-  await expect(recoveryCode.getByRole('listitem')).toHaveCount(6)
-  await page.getByLabel(/anotei o código/i).check()
-  await page.getByRole('button', { name: /continuar/i }).click()
+  await openVault(page, MASTER_PASSWORD)
 
   // Add a platform (the "Cofre" nav link). Reached via the persistent nav link, not `page.goto`, for
   // the same in-memory-state reason as above. The platform catalog is seeded
@@ -87,7 +73,7 @@ test('sets up the vault, adds a credential, and reads it back with the network d
   await expect(page.getByText('Portal das Finanças', { exact: true })).toBeVisible()
 
   // Add a credential on the client's page. The vault is already unlocked
-  // from the setup flow above, in the same browser session.
+  // from the step above, in the same browser session.
   await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
   await page.getByRole('link', { name: 'Padaria Central Vault, Lda.' }).click()
   await page.getByRole('tab', { name: /credenciais/i }).click()

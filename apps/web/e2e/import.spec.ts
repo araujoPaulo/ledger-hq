@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { expect, test, type Page } from '@playwright/test'
 import ExcelJS from 'exceljs'
+import { openVault } from './vault'
 
 const MASTER_PASSWORD = 'a sufficiently long master password'
 
@@ -31,17 +32,17 @@ async function watchPolicy(page: Page) {
 }
 
 /** The downloaded template with `rows` typed into its data sheet, matched by header. */
-async function fill(templatePath: string, rows: Record<string, string>[]) {
+async function fill(templatePath: string, sheetName: string, rows: Record<string, string>[]) {
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.readFile(templatePath)
-  const sheet = workbook.getWorksheet('Clientes')!
+  const sheet = workbook.getWorksheet(sheetName)!
   const columns = new Map<string, number>()
   sheet.getRow(1).eachCell((cell, column) => columns.set(String(cell.value).replace(' *', ''), column))
   rows.forEach((row, index) => {
     for (const [header, value] of Object.entries(row)) sheet.getCell(index + 2, columns.get(header)!).value = value
   })
   return {
-    name: 'modelo-clientes.xlsx',
+    name: 'preenchido.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
   }
@@ -59,7 +60,7 @@ test('imports clients from the downloaded template', async ({ page }) => {
   expect(download.suggestedFilename()).toBe('modelo-clientes.xlsx')
 
   const individual = { Tipo: 'Pessoa singular', Contabilidade: 'Não organizada' }
-  const file = await fill(await download.path(), [
+  const file = await fill(await download.path(), 'Clientes', [
     {
       Tipo: 'Empresa',
       Nome: 'Importada Um, Lda.',
@@ -79,7 +80,7 @@ test('imports clients from the downloaded template', async ({ page }) => {
   ])
 
   await page.getByLabel('Escolher ficheiro').setInputFiles(file)
-  await expect(page.getByRole('heading', { name: 'modelo-clientes.xlsx: 2 prontas, 1 com erros' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'preenchido.xlsx: 2 prontas, 1 com erros' })).toBeVisible()
   await expect(page.getByText('NIF: valor inválido')).toBeVisible()
   await page.getByRole('button', { name: 'Importar 2 clientes' }).click()
   await expect(page.getByRole('status').filter({ hasText: '2 clientes criados · 1 linha com erros' })).toBeVisible()
@@ -96,7 +97,7 @@ test('imports clients from the downloaded template', async ({ page }) => {
   await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
   await page.getByRole('link', { name: /^importar$/i }).click()
   await page.getByLabel('Escolher ficheiro').setInputFiles(file)
-  await expect(page.getByRole('heading', { name: 'modelo-clientes.xlsx: 0 prontas, 3 com erros' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'preenchido.xlsx: 0 prontas, 3 com erros' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Importar 0 clientes' })).toBeDisabled()
 
   // zod probes once for `Function` support, catching the refusal. Anything else, including an eval
@@ -105,4 +106,61 @@ test('imports clients from the downloaded template', async ({ page }) => {
     blocked === 'eval' && /\/assets\/index-[^/]+\.js$/.test(source)
   expect(violations.filter((violation) => !zodProbe(violation))).toEqual([])
   expect(violations.filter(zodProbe).length).toBeLessThanOrEqual(1)
+})
+
+test('imports credentials without sending them in plain text', async ({ page }) => {
+  const password = 'senha-e2e-única'
+  const requests: { url: string; body: string }[] = []
+  page.on('request', (request) => requests.push({ url: request.url(), body: request.postData() ?? '' }))
+  await signIn(page)
+
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await page.getByRole('link', { name: /^criar$/i }).first().click()
+  await page.getByLabel(/tipo/i).selectOption('INDIVIDUAL')
+  await page.getByLabel(/^nome$/i).fill('Cliente Com Credencial')
+  await page.getByLabel(/^nif$/i).fill('267812345')
+  await page.getByRole('button', { name: /^criar$/i }).click()
+  await expect(page.getByRole('heading', { name: 'Cliente Com Credencial' })).toBeVisible()
+
+  await page.getByRole('navigation').getByRole('link', { name: /cofre/i }).click()
+  await page.getByRole('button', { name: /nova plataforma/i }).click()
+  const platformDialog = page.getByRole('dialog', { name: /nova plataforma/i })
+  await platformDialog.getByLabel(/^nome$/i).fill('Plataforma Importada')
+  await platformDialog.getByRole('button', { name: /^criar$/i }).click()
+  await expect(platformDialog).toBeHidden()
+
+  await page.getByRole('link', { name: /^importar$/i }).click()
+  await openVault(page, MASTER_PASSWORD)
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descarregar modelo' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('modelo-credenciais.xlsx')
+  const file = await fill(await download.path(), 'Credenciais', [
+    { 'NIF do cliente': '267812345', Plataforma: 'Plataforma Importada', Senha: password },
+  ])
+
+  await page.getByLabel('Escolher ficheiro').setInputFiles(file)
+  await expect(page.getByRole('heading', { name: 'preenchido.xlsx: 1 pronta, 0 com erros' })).toBeVisible()
+  await page.getByRole('button', { name: 'Importar 1 credencial' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '1 credencial criada' })).toBeVisible()
+  await expect(page.getByText(/apaga-o e apaga também todas as cópias/)).toBeVisible()
+
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await page.getByRole('link', { name: 'Cliente Com Credencial' }).click()
+  await page.getByRole('tab', { name: /credenciais/i }).click()
+  await page.getByRole('button', { name: /^ver$/i }).click()
+  // A stored password is only ever shown masked, so it is read back through the copy button.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: /^copiar$/i }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(password)
+
+  // The credential did go out, as ciphertext.
+  const created = requests.filter(({ url, body }) => url.endsWith('/api/v1/credentials') && body !== '')
+  expect(created.map(({ body }) => Object.keys(JSON.parse(body) as object).sort())).toEqual([
+    ['ciphertext', 'clientId', 'iv', 'label', 'platformId'],
+  ])
+  for (const { url, body } of requests) {
+    expect(decodeURIComponent(url)).not.toContain(password)
+    expect(body).not.toContain(password)
+  }
 })

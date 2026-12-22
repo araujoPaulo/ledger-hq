@@ -4,6 +4,14 @@
     "title": "Importar clientes",
     "description": "Descarrega o modelo, preenche-o e escolhe o ficheiro. A importação só cria clientes novos."
   },
+  "credentials": {
+    "title": "Importar credenciais",
+    "description": "Descarrega o modelo, preenche-o e escolhe o ficheiro. As palavras-passe são cifradas neste dispositivo antes de serem enviadas. A importação só cria credenciais novas.",
+    "file": "Ficheiro a importar",
+    "deleteFile": "O ficheiro tem palavras-passe em texto simples. Assim que já não precisares dele, apaga-o e apaga também todas as cópias (transferências, email, pastas partilhadas): a aplicação não o consegue fazer por ti.",
+    "platformNeeded": "Cada credencial pertence a uma plataforma. Cria a primeira para poderes descarregar o modelo e importar.",
+    "platformsLink": "Ir para as plataformas"
+  },
   "download": "Descarregar modelo",
   "choose": "Escolher ficheiro",
   "reading": "A ler o ficheiro…",
@@ -88,7 +96,7 @@
     "client_archived": "o cliente está arquivado",
     "platform_not_found": "plataforma não encontrada",
     "past_obligations": "vai gerar obrigações já passadas deste ano",
-    "password_was_number": "estava guardada como número; confirma os zeros à esquerda"
+    "password_was_number": "estava guardada como número; confirma a palavra-passe toda"
   },
   "warningSummary": {
     "past_obligations": {
@@ -96,8 +104,8 @@
       "rows_other": "{{count}} linhas vão gerar obrigações já passadas deste ano. Para o evitar, preenche «Gerar obrigações desde»."
     },
     "password_was_number": {
-      "rows_one": "{{count}} linha tem a palavra-passe guardada como número. Confirma os zeros à esquerda.",
-      "rows_other": "{{count}} linhas têm a palavra-passe guardada como número. Confirma os zeros à esquerda."
+      "rows_one": "{{count}} linha tem a palavra-passe guardada como número, e o Excel pode tê-la alterado. Confirma a palavra-passe por inteiro, não só os zeros à esquerda.",
+      "rows_other": "{{count}} linhas têm a palavra-passe guardada como número, e o Excel pode tê-las alterado. Confirma cada palavra-passe por inteiro, não só os zeros à esquerda."
     }
   }
 }

@@ -4,6 +4,14 @@
     "title": "Import clients",
     "description": "Download the template, fill it in and choose the file. Importing only creates new clients."
   },
+  "credentials": {
+    "title": "Import credentials",
+    "description": "Download the template, fill it in and choose the file. Passwords are encrypted on this device before they are sent. Importing only creates new credentials.",
+    "file": "File to import",
+    "deleteFile": "The file holds passwords in plain text. As soon as you no longer need it, delete it and every copy (downloads, email, shared folders): the app cannot do it for you.",
+    "platformNeeded": "Every credential belongs to a platform. Create the first one to download the template and import.",
+    "platformsLink": "Go to platforms"
+  },
   "download": "Download template",
   "choose": "Choose file",
   "reading": "Reading the file…",
@@ -88,7 +96,7 @@
     "client_archived": "the client is archived",
     "platform_not_found": "platform not found",
     "past_obligations": "will generate obligations for past periods of this year",
-    "password_was_number": "was stored as a number; check the leading zeros"
+    "password_was_number": "was stored as a number; check the whole password"
   },
   "warningSummary": {
     "past_obligations": {
@@ -96,8 +104,8 @@
       "rows_other": "{{count}} rows will generate obligations for periods of this year already over. To avoid it, fill in “Gerar obrigações desde”."
     },
     "password_was_number": {
-      "rows_one": "{{count}} row has its password stored as a number. Check the leading zeros.",
-      "rows_other": "{{count}} rows have their passwords stored as numbers. Check the leading zeros."
+      "rows_one": "{{count}} row has its password stored as a number, which Excel may have altered. Check the whole password, not only the leading zeros.",
+      "rows_other": "{{count}} rows have their passwords stored as numbers, which Excel may have altered. Check each whole password, not only the leading zeros."
     }
   }
 }

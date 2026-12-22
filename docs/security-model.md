@@ -94,6 +94,14 @@ server itself. Neither is part of what this section covers.
   key above. The vault's contents stay protected (they are encrypted
   client-side, and the server never holds the key), and so do the backups
   (`age`). Physical security of the machine is the only control.
+- **The Excel file of a credentials import.** It holds passwords and TOTP
+  secrets in plain text on the user's device, before and after the import.
+  The app reads it only in the browser and sends only ciphertext, plus the
+  client, platform and label each credential belongs to; no password or TOTP
+  secret is logged or stored in the clear, and the parsed rows are dropped
+  when the import ends, the page is left or the vault locks. But the app
+  cannot delete the file or its copies (downloads, email, shared folders,
+  backups of the device): it only tells the user to, once the import ends.
 - **A keylogger, or any other compromise of the device itself while the
   session is unlocked.** Nothing in this design — or any comparable
   product's — defends against the device the user is typing into being

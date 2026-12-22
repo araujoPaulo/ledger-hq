@@ -8,6 +8,7 @@ import { ClientDetailPage } from './clients/ClientDetailPage'
 import { ClientEditPage } from './clients/ClientEditPage'
 import { VaultSetupPage } from './vault/VaultSetupPage'
 import { PlatformsPage } from './vault/PlatformsPage'
+import { CredentialImportPage } from './vault/CredentialImportPage'
 import { HomePage } from './HomePage'
 import { validateClientSearch } from './clients/clientTabs'
 import { SearchResultsPage } from './search/SearchResultsPage'
@@ -74,6 +75,12 @@ const platformsRoute = createRoute({
   component: PlatformsPage,
 })
 
+const credentialImportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/vault/import',
+  component: CredentialImportPage,
+})
+
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/search',
@@ -99,6 +106,7 @@ export const router = createRouter({
     clientEditRoute,
     vaultSetupRoute,
     platformsRoute,
+    credentialImportRoute,
     searchRoute,
     reportingRoute,
   ]),

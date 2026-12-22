@@ -79,6 +79,13 @@ describe('PlatformsPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Plataformas' })).toBeInTheDocument()
   })
 
+  it('links to the import page', async () => {
+    listPlatformsMock.mockResolvedValue([PORTAL])
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: 'Importar' })).toHaveAttribute('href', '/vault/import')
+  })
+
   it('lists existing platforms', async () => {
     listPlatformsMock.mockResolvedValue([PORTAL])
     renderPage()
