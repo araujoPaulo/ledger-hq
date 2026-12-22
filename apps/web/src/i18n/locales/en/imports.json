@@ -71,7 +71,7 @@
   "retryHint": "To try again, correct the file and choose it again. Rows already created are refused as existing, so this is safe.",
   "leave": "The import is still running. If you leave, the rows not yet sent will not be imported. Leave anyway?",
   "fileProblem": {
-    "not_xlsx": "This file is not a valid Excel (.xlsx) file.",
+    "not_xlsx": "This file could not be read as an Excel (.xlsx) file. If it is one, open it in Excel, save it again as .xlsx and choose it again.",
     "sheet_missing": "The “{{sheet}}” sheet is missing. Use the template.",
     "column_missing": "The “{{header}}” column is missing.",
     "column_repeated": "The “{{header}}” column is repeated.",

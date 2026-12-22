@@ -71,7 +71,7 @@
   "retryHint": "Para tentar outra vez, corrige o ficheiro e volta a escolhê-lo. As linhas já criadas são recusadas por já existirem, por isso é seguro.",
   "leave": "A importação ainda está a decorrer. Se saíres, as linhas por enviar não são importadas. Sair mesmo assim?",
   "fileProblem": {
-    "not_xlsx": "Este ficheiro não é um Excel (.xlsx) válido.",
+    "not_xlsx": "Não foi possível ler este ficheiro como Excel (.xlsx). Se for um Excel, abre-o no Excel, guarda-o outra vez como .xlsx e volta a escolhê-lo.",
     "sheet_missing": "Falta a folha «{{sheet}}». Usa o modelo.",
     "column_missing": "Falta a coluna «{{header}}».",
     "column_repeated": "A coluna «{{header}}» está repetida.",

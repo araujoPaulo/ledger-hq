@@ -231,7 +231,9 @@ describe('ClientImportPage', () => {
   it('names the problem of a refused file, and accepts another file after it', async () => {
     renderPage()
     await choose(new File(['Nome;NIF'], 'clientes.xlsx'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Este ficheiro não é um Excel (.xlsx) válido.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Se for um Excel, abre-o no Excel, guarda-o outra vez como .xlsx e volta a escolhê-lo.',
+    )
 
     await choose(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'grande.xlsx'))
     expect(screen.getByRole('alert')).toHaveTextContent('O ficheiro excede o limite de 5 MiB.')
