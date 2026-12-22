@@ -25,19 +25,19 @@ export function credentialSheet(platforms: readonly PlatformResponse[]): SheetSp
     columns: [
       column('taxId', 'NIF do cliente', 'required', 'Obrigatório. NIF de um cliente existente e não arquivado.'),
       {
-        ...column('platform', 'Plataforma', 'required', 'Obrigatório. Escolha da lista.'),
+        ...column('platform', 'Plataforma', 'required', 'Obrigatório. Escolhe da lista.'),
         options: platforms.map((platform) => platform.name),
       },
       column('password', 'Senha', 'required', 'Obrigatório. Até 500 caracteres, guardada tal como for escrita.'),
       column('label', 'Etiqueta', 'optional', 'Opcional. Até 200 caracteres; vazia usa o nome da plataforma.'),
       column('username', 'Utilizador', 'optional', 'Opcional. Até 200 caracteres.'),
-      column('totpSecret', 'Segredo TOTP', 'optional', 'Opcional. A chave do autenticador, até 200 caracteres.'),
+      column('totpSecret', 'Segredo TOTP', 'optional', 'Opcional. Chave do autenticador, até 200 caracteres.'),
     ],
   }
 }
 
 const REMARKS = [
-  'Este ficheiro guarda senhas em texto simples: depois de importar, apague este ficheiro e as cópias.',
+  'Este ficheiro guarda senhas em texto simples: depois de importar, apaga este ficheiro e as cópias.',
   'Cada cliente só pode ter uma credencial por plataforma e etiqueta; uma linha repetida é recusada.',
 ]
 

@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs'
 import domain from '../i18n/locales/pt/domain.json'
 import { dateValue, identifierText, optionValue, plainText } from '../import/rows'
+import { overflowingNotes } from '../import/test-note-box'
+import { FORMAL, templateText } from '../import/test-template-text'
 import { readSheet, type Cell, type SheetRow } from '../import/sheet'
 import { buildClientTemplate, CLIENT_SHEET, parseClientRows, type ClientColumn } from './clientImport'
 
@@ -480,8 +482,22 @@ describe('buildClientTemplate', () => {
     expect(lines).toContain(past)
     expect(lines.some((line) => line.includes('perfil fiscal'))).toBe(true)
     expect(lines.some((line) => line.includes('NIF que já exista'))).toBe(true)
+  })
+
+  it('warns about past obligations on both date headers, before the date format', () => {
     for (const key of ['startedAt', 'obligationsFrom']) {
-      expect(CLIENT_SHEET.columns.find((c) => c.key === key)?.note).toContain(past)
+      const note = CLIENT_SHEET.columns.find((c) => c.key === key)?.note
+      expect(note, key).toMatch(/^(Obrigatório com perfil fiscal|Opcional)\. .*obrigações já passadas\. dd\/mm\/aaaa\.$/)
     }
+  })
+
+  it('keeps every note short enough for its box', async () => {
+    expect(overflowingNotes((await load()).getWorksheet('Clientes')!)).toEqual([])
+  })
+
+  it('addresses the user informally', async () => {
+    const written = await templateText(await buildClientTemplate())
+    expect(written).toContain('Preenche a folha «Clientes»')
+    expect(written).not.toMatch(FORMAL)
   })
 })

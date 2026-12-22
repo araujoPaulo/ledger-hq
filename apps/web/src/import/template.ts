@@ -69,6 +69,7 @@ function writeColumns(workbook: Workbook, data: Worksheet, columns: readonly Col
   columns.forEach((column, index) => {
     const header = data.getCell(1, index + 1)
     header.value = headerOf(column)
+    // ExcelJS gives every note the same small box, so a note has to be short.
     header.note = column.note
     paint(header, column.requirement)
     data.getColumn(index + 1).width = Math.max(18, header.value.length + 4)
@@ -86,7 +87,7 @@ function writeColumns(workbook: Workbook, data: Worksheet, columns: readonly Col
         showErrorMessage: true,
         errorStyle: 'stop',
         errorTitle: 'Valor inválido',
-        error: 'Escolha um valor da lista.',
+        error: 'Escolhe um valor da lista.',
       })
     }
 
@@ -108,7 +109,7 @@ function writeInstructions<K extends string>(
   }
 
   sheet.addRow([
-    `Preencha a folha «${spec.sheetName}», uma linha por registo, a partir da linha 2. Máximo de ${MAX_IMPORT_ROWS} linhas.`,
+    `Preenche a folha «${spec.sheetName}», uma linha por registo, a partir da linha 2. Máximo de ${MAX_IMPORT_ROWS} linhas.`,
   ])
 
   title('Cores')

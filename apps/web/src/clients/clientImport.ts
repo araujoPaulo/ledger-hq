@@ -31,6 +31,7 @@ export type ClientColumn =
 
 const YES_NO = { true: 'Sim', false: 'Não' }
 
+/** Only in Instruções: a header's note box is too small for it. */
 const PAST_OBLIGATIONS =
   "Se o início for anterior a hoje e 'Gerar obrigações desde' ficar vazio, a app gera também as obrigações deste ano já passadas."
 
@@ -58,15 +59,15 @@ const WITH_PROFILE = 'Obrigatório com perfil fiscal.'
 export const CLIENT_SHEET: SheetSpec<ClientColumn> = {
   sheetName: 'Clientes',
   columns: [
-    column('kind', 'Tipo', 'required', 'Obrigatório. Escolha da lista.', domain.clientKind),
+    column('kind', 'Tipo', 'required', 'Obrigatório. Escolhe da lista.', domain.clientKind),
     column('name', 'Nome', 'required', 'Obrigatório. Até 200 caracteres.'),
     column('taxId', 'NIF', 'required', 'Obrigatório. 9 dígitos válidos, de um cliente que ainda não exista.'),
-    column('accounting', 'Contabilidade', 'required', 'Obrigatório. Escolha da lista.', domain.accounting),
+    column('accounting', 'Contabilidade', 'required', 'Obrigatório. Escolhe da lista.', domain.accounting),
     column(
       'legalForm',
       'Forma jurídica',
       'conditional',
-      'Obrigatório para empresas; vazio para pessoas singulares. Escolha da lista.',
+      'Obrigatório para empresas; vazio para pessoas singulares. Escolhe da lista.',
       domain.legalForm,
     ),
     column('socialSecurityNo', 'NISS', 'optional', 'Opcional, só pessoas singulares. 11 dígitos, começa por 1 ou 2.'),
@@ -82,19 +83,19 @@ export const CLIENT_SHEET: SheetSpec<ClientColumn> = {
     column('phone', 'Telefone', 'optional', 'Opcional. Até 40 caracteres.'),
     column('notes', 'Notas', 'optional', 'Opcional. Até 5000 caracteres.'),
     column('hasOpenActivity', 'Atividade aberta', 'conditional', `${WITH_PROFILE} Sim ou Não.`, YES_NO),
-    column('vatRegime', 'Regime de IVA', 'conditional', `${WITH_PROFILE} Escolha da lista.`, domain.vatRegime),
+    column('vatRegime', 'Regime de IVA', 'conditional', `${WITH_PROFILE} Escolhe da lista.`, domain.vatRegime),
     column(
       'incomeTax',
       'Imposto sobre o rendimento',
       'conditional',
-      `${WITH_PROFILE} Escolha da lista.`,
+      `${WITH_PROFILE} Escolhe da lista.`,
       domain.incomeTax,
     ),
     column('hasEmployees', 'Tem empregados', 'conditional', `${WITH_PROFILE} Sim ou Não.`, YES_NO),
     column('hasWithholding', 'Faz retenções na fonte', 'conditional', `${WITH_PROFILE} Sim ou Não.`, YES_NO),
     column('isVatCashBasis', 'IVA de caixa', 'conditional', `${WITH_PROFILE} Sim ou Não.`, YES_NO),
-    dateColumn('startedAt', 'Início', 'conditional', `${WITH_PROFILE} dd/mm/aaaa. ${PAST_OBLIGATIONS}`),
-    dateColumn('obligationsFrom', 'Gerar obrigações desde', 'optional', `Opcional. dd/mm/aaaa. ${PAST_OBLIGATIONS}`),
+    dateColumn('startedAt', 'Início', 'conditional', `${WITH_PROFILE} Antes de hoje, pode gerar obrigações já passadas. dd/mm/aaaa.`),
+    dateColumn('obligationsFrom', 'Gerar obrigações desde', 'optional', 'Opcional. Vazio gera obrigações já passadas. dd/mm/aaaa.'),
   ],
 }
 

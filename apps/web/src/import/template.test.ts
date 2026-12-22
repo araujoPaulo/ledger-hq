@@ -21,7 +21,7 @@ const spec: SheetSpec<'name' | 'taxId' | 'born' | 'platform'> = {
       requirement: 'optional',
       format: 'text',
       options: PLATFORMS,
-      note: 'Escolha da lista.',
+      note: 'Escolhe da lista.',
     },
   ],
 }

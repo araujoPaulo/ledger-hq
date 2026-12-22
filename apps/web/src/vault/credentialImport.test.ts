@@ -1,5 +1,7 @@
 import ExcelJS from 'exceljs'
 import type { ClientResponse } from '../clients/api'
+import { overflowingNotes } from '../import/test-note-box'
+import { FORMAL, templateText } from '../import/test-template-text'
 import { readSheet, type Cell, type SheetRow } from '../import/sheet'
 import type { CredentialResponse, PlatformResponse } from './api'
 import { buildCredentialTemplate, credentialSheet, parseCredentialRows, type CredentialColumn } from './credentialImport'
@@ -333,6 +335,16 @@ describe('buildCredentialTemplate', () => {
   it('tells the user to delete the file after importing', async () => {
     const lines: string[] = []
     ;(await load()).getWorksheet('Instruções')?.eachRow((row) => lines.push(String(row.getCell(1).value)))
-    expect(lines.some((line) => /apague este ficheiro e as cópias/i.test(line))).toBe(true)
+    expect(lines.some((line) => /apaga este ficheiro e as cópias/i.test(line))).toBe(true)
+  })
+
+  it('keeps every note short enough for its box', async () => {
+    expect(overflowingNotes((await load()).getWorksheet('Credenciais')!)).toEqual([])
+  })
+
+  it('addresses the user informally', async () => {
+    const written = await templateText(await buildCredentialTemplate(PLATFORMS))
+    expect(written).toContain('Preenche a folha «Credenciais»')
+    expect(written).not.toMatch(FORMAL)
   })
 })
