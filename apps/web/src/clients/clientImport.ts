@@ -4,6 +4,7 @@ import {
   createClientSchema,
   FISCAL_PROFILE_FIELD_FOR_CODE,
   fiscalProfileInputSchema,
+  type ErrorCode,
   type FiscalProfileInput,
   type ImportClientInput,
 } from '@ledger-hq/domain'
@@ -158,6 +159,19 @@ const PROFILE_COLUMNS = [
   'obligationsFrom',
 ] as const
 
+/**
+ * The values each consistency rule reads, by its code. A row with a bad cell still gets the errors of the rules
+ * that do not read it.
+ */
+const RULE_INPUTS: Partial<Record<ErrorCode, readonly (keyof FiscalProfileInput | 'kind')[]>> = {
+  'fiscal_profile.open_activity_required_for_company': ['kind', 'hasOpenActivity'],
+  'fiscal_profile.vat_regime_requires_open_activity': ['hasOpenActivity', 'vatRegime'],
+  'fiscal_profile.income_tax_incompatible_with_kind': ['kind', 'incomeTax'],
+  'fiscal_profile.employees_flag_not_allowed_for_individual': ['kind', 'hasEmployees'],
+  'fiscal_profile.obligations_from_before_start': ['startedAt', 'obligationsFrom'],
+  'fiscal_profile.obligations_from_in_future': ['obligationsFrom'],
+}
+
 /** `existing` holds the NIF of every client already saved, archived ones included; `today` is an ISO date. */
 export function parseClientRows(
   rows: SheetRow<ClientColumn>[],
@@ -244,7 +258,8 @@ function parseRow(
   let fiscalProfile: FiscalProfileInput | null = null
   if (PROFILE_COLUMNS.some(filled)) {
     for (const key of PROFILE_COLUMNS) if (key !== 'obligationsFrom') mustHave(key)
-    const profile = fiscalProfileInputSchema.safeParse({
+    const from = date('obligationsFrom')
+    const values = {
       hasOpenActivity: yesNo('hasOpenActivity'),
       vatRegime: option('vatRegime', domain.vatRegime),
       incomeTax: option('incomeTax', domain.incomeTax),
@@ -252,15 +267,31 @@ function parseRow(
       hasWithholding: yesNo('hasWithholding'),
       isVatCashBasis: yesNo('isVatCashBasis'),
       startedAt: date('startedAt'),
-      obligationsFrom: date('obligationsFrom') ?? null,
-    })
+      // Blank means "from the start"; a bad cell is left unparsed, like any other.
+      obligationsFrom: found.has('obligationsFrom') ? undefined : (from ?? null),
+    }
+    const profile = fiscalProfileInputSchema.safeParse(values)
     for (const issue of profile.error?.issues ?? []) report(issue.path.at(-1) as ClientColumn, 'invalid')
-    if (profile.data) {
-      fiscalProfile = profile.data
-      for (const code of kind ? checkFiscalProfileConsistency(kind, profile.data, today) : []) {
-        const field = FISCAL_PROFILE_FIELD_FOR_CODE[code]
-        if (field) report(field, code)
-      }
+    fiscalProfile = profile.data ?? null
+
+    // The stand-ins only complete the object: RULE_INPUTS drops every rule that read one. The empty start date
+    // sorts before any other, so it does not hide an "obligations from" in the future.
+    const candidate: FiscalProfileInput = {
+      hasOpenActivity: values.hasOpenActivity ?? false,
+      vatRegime: values.vatRegime ?? 'NOT_APPLICABLE',
+      incomeTax: values.incomeTax ?? 'CIT',
+      hasEmployees: values.hasEmployees ?? false,
+      hasWithholding: values.hasWithholding ?? false,
+      isVatCashBasis: values.isVatCashBasis ?? false,
+      startedAt: values.startedAt ?? '',
+      obligationsFrom: values.obligationsFrom ?? null,
+    }
+    const parsed = (key: keyof FiscalProfileInput | 'kind') =>
+      key === 'kind' ? kind !== undefined : values[key] !== undefined
+    for (const code of checkFiscalProfileConsistency(kind ?? 'COMPANY', candidate, today)) {
+      const field = FISCAL_PROFILE_FIELD_FOR_CODE[code]
+      // A rule missing from RULE_INPUTS is reported only when the whole profile parsed.
+      if (field && (RULE_INPUTS[code]?.every(parsed) ?? (profile.success && parsed('kind')))) report(field, code)
     }
   }
 

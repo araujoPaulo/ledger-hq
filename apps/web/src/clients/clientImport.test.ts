@@ -358,6 +358,50 @@ describe('parseClientRows', () => {
     ])
   })
 
+  it('reports the consistency rules that a bad profile cell does not affect', () => {
+    for (const [startedAt, code] of [
+      ['', 'required'],
+      ['1/2/2020', 'invalid_date'],
+    ] as const) {
+      expect(issuesOf({ ...INDIVIDUAL, ...PROFILE, incomeTax: 'IRC', hasEmployees: 'Sim', startedAt })).toEqual([
+        { header: 'Imposto sobre o rendimento', code: 'fiscal_profile.income_tax_incompatible_with_kind' },
+        { header: 'Tem empregados', code: 'fiscal_profile.employees_flag_not_allowed_for_individual' },
+        { header: 'Início', code },
+      ])
+    }
+    expect(issuesOf({ ...INDIVIDUAL, ...PROFILE, startedAt: '', obligationsFrom: '23/12/2026' })).toEqual([
+      { header: 'Início', code: 'required' },
+      { header: 'Gerar obrigações desde', code: 'fiscal_profile.obligations_from_in_future' },
+    ])
+  })
+
+  it('reports the rules that do not depend on Tipo when it is unknown', () => {
+    expect(
+      issuesOf({
+        ...INDIVIDUAL,
+        ...PROFILE,
+        kind: 'Sociedade',
+        hasOpenActivity: 'Não',
+        incomeTax: 'IRC',
+        hasEmployees: 'Sim',
+      }),
+    ).toEqual([
+      { header: 'Tipo', code: 'not_in_list' },
+      { header: 'Regime de IVA', code: 'fiscal_profile.vat_regime_requires_open_activity' },
+    ])
+  })
+
+  it.each<[string, Values, string, string]>([
+    ['open activity', { ...COMPANY, ...COMPANY_PROFILE, hasOpenActivity: '' }, 'Atividade aberta', 'required'],
+    ['VAT regime', { ...INDIVIDUAL, ...PROFILE, hasOpenActivity: 'Não', vatRegime: 'x' }, 'Regime de IVA', 'not_in_list'],
+    ['income tax', { ...COMPANY, ...COMPANY_PROFILE, incomeTax: '' }, 'Imposto sobre o rendimento', 'required'],
+    ['employees', { ...INDIVIDUAL, ...PROFILE, hasEmployees: 'x' }, 'Tem empregados', 'not_in_list'],
+    ['start', { ...INDIVIDUAL, ...PROFILE, startedAt: 'x', obligationsFrom: '01/01/2020' }, 'Início', 'invalid_date'],
+    ['obligations from', { ...INDIVIDUAL, ...PROFILE, obligationsFrom: 'x' }, 'Gerar obrigações desde', 'invalid_date'],
+  ])('gives one issue, and no consistency error, for a bad %s cell', (_, values, header, code) => {
+    expect(issuesOf(values)).toEqual([{ header, code }])
+  })
+
   it('refuses an existing NIF', () => {
     const row = parse({ ...COMPANY, taxId: '509 012 345' }, ['509012345'])
     expect(row.issues).toEqual([{ header: 'NIF', code: 'already_exists' }])
