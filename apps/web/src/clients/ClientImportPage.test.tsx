@@ -95,6 +95,8 @@ function deferred() {
   return { promise, resolve }
 }
 
+/** What the live regions hold, which is what a screen reader announces. */
+const announcements = () => screen.getAllByRole('status').map((region) => region.textContent)
 const items = () => screen.getAllByRole('listitem').map((item) => item.textContent)
 
 beforeEach(() => {
@@ -116,6 +118,7 @@ describe('ClientImportPage', () => {
     await preview([ana, rui, bad])
 
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('clientes.xlsx: 1 pronta, 2 com erros')
+    expect(announcements()).toContain('clientes.xlsx: 1 pronta, 2 com erros')
     expect(listClients).toHaveBeenCalledWith({ includeArchived: true })
     expect(items()[0]).toMatch(/Linha 3.*Rui Inventado.*NIF: já existe um registo com este valor/)
     expect(items()[1]).toMatch(/Linha 4.*Zé Errado.*NIF: valor inválido/)
@@ -153,6 +156,7 @@ describe('ClientImportPage', () => {
     expect(items()[2]).toMatch(/Linha 2.*Ana Inventada/)
     expect(items()).toHaveLength(3)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['clients'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['alerts'] })
     // The result replaces the preview.
     expect(screen.queryByRole('button', { name: /^importar/i })).not.toBeInTheDocument()
 
@@ -182,7 +186,7 @@ describe('ClientImportPage', () => {
       .mockRejectedValueOnce(
         new ApiError(
           'common.validation_failed',
-          { issues: [{ path: 'client.taxId' }, { path: 'fiscalProfile.startedAt' }] },
+          { issues: [{ path: 'client.taxId' }, { path: 'client.taxId' }, { path: 'fiscalProfile.startedAt' }] },
           422,
         ),
       )
@@ -217,7 +221,7 @@ describe('ClientImportPage', () => {
       button.click()
       button.click()
     })
-    expect(screen.getByText('A importar 0 de 1 cliente…')).toHaveAttribute('role', 'status')
+    expect(announcements()).toContain('A importar 1 cliente…')
     await act(async () => sending.resolve())
 
     expect(await screen.findByText('1 cliente criado')).toBeInTheDocument()

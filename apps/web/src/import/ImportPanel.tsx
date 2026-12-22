@@ -2,28 +2,18 @@
 // An `input` is never rendered: for credentials it holds a password.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useBlocker } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Download, TriangleAlert } from 'lucide-react'
-import { ERROR_CODES, type ErrorCode } from '@ledger-hq/domain'
 import { ApiError } from '../api/client'
-import { ErrorMessage, translateErrorCode } from '../shell/ErrorMessage'
+import { ErrorMessage } from '../shell/ErrorMessage'
 import { useOnlineStatus } from '../shell/useOnlineStatus'
 import { Badge, Button, Callout, Card, FilePicker } from '../ui'
-import type { ImportRow, IssueCode, RowIssue } from './rows'
+import { RowIssues, type ImportOutcome, type ItemLabel } from './ImportResult'
+import type { ImportRow } from './rows'
 import { type RowOutcome, runImport } from './runImport'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readSheet, type FileProblem, type SheetRow, type SheetSpec } from './sheet'
 import { downloadBlob } from './template'
-
-type ItemLabel = 'clients' | 'credentials'
-/**
- * What happened to one row of the file. `invalid` is a row the preview refused, which was never sent, with its
- * `issues`; `columns` names the headers the server found invalid in a refused row. It never carries an `input`.
- */
-export type ImportOutcome = Omit<RowOutcome, 'status'> & {
-  status: RowOutcome['status'] | 'invalid'
-  columns?: string[]
-  issues?: RowIssue[]
-}
 
 export type ImportPanelProps<K extends string, T> = {
   spec: SheetSpec<K>
@@ -53,7 +43,8 @@ function withColumns<K extends string>(outcome: RowOutcome, spec: SheetSpec<K>):
     const key = path.slice(path.lastIndexOf('.') + 1)
     return spec.columns.find((column) => column.key === key)?.header ?? key
   })
-  return { ...outcome, columns: columns.filter((column) => column !== '') }
+  // One column can have several issues.
+  return { ...outcome, columns: [...new Set(columns)].filter((column) => column !== '') }
 }
 
 export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) {
@@ -62,6 +53,7 @@ export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) 
   const online = useOnlineStatus()
   const [view, setView] = useState<View<T>>(null)
   const [reading, setReading] = useState(false)
+  const [building, setBuilding] = useState(false)
   const [templateFailed, setTemplateFailed] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   // A ref, so a second click before the next render finds it set.
@@ -82,11 +74,13 @@ export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) 
 
   async function download() {
     setTemplateFailed(false)
+    setBuilding(true)
     try {
       downloadBlob(await props.buildTemplate(), props.templateFilename)
     } catch {
       if (mounted.current) setTemplateFailed(true)
     }
+    if (mounted.current) setBuilding(false)
   }
 
   async function read(file: File) {
@@ -138,17 +132,23 @@ export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) 
     props.onFinished([...sent, ...invalid].sort((a, b) => a.rowNumber - b.rowNumber))
   }
 
-  const status = reading
-    ? t('reading')
-    : progress
-      ? t(`progress.${itemLabel}`, { count: progress.total, done: progress.done })
-      : ''
+  // The running count is left out: announcing every row would drown everything else.
+  function announcement() {
+    if (reading) return t('reading')
+    if (progress) return t(`importing.${itemLabel}`, { count: progress.total })
+    return view?.kind === 'preview' ? summaryOf(t, view.fileName, view.rows) : ''
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-4">
-        <Button size="sm" disabled={!online || progress !== null} onClick={() => void download()}>
-          <Download aria-hidden="true" className="h-3.5 w-3.5" />
+        <Button
+          size="sm"
+          disabled={!online || progress !== null}
+          isLoading={building}
+          onClick={() => void download()}
+        >
+          {!building && <Download aria-hidden="true" className="h-3.5 w-3.5" />}
           {t('download')}
         </Button>
         <FilePicker
@@ -174,22 +174,29 @@ export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) 
         (view.error instanceof ApiError ? <ErrorMessage error={view.error} /> : <Alert>{t('failed.file')}</Alert>)}
 
       {/* Always present, so that what appears in it is announced. */}
-      <p role="status" className={status ? 'text-sm text-muted tabular-nums' : 'sr-only'}>
-        {status}
+      <p role="status" className={reading ? 'text-sm text-muted' : 'sr-only'}>
+        {announcement()}
       </p>
 
       {view?.kind === 'preview' && (
         <Preview {...view}>
           {(valid) => (
-            <Button
-              variant="primary"
-              className="w-full sm:w-auto sm:self-end"
-              disabled={!online || valid === 0}
-              isLoading={progress !== null}
-              onClick={() => void send(view.rows)}
-            >
-              {t(`button.${itemLabel}`, { count: valid })}
-            </Button>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end">
+              {progress && (
+                <p className="text-sm text-muted tabular-nums">
+                  {t(`progress.${itemLabel}`, { count: progress.total, done: progress.done })}
+                </p>
+              )}
+              <Button
+                variant="primary"
+                className="w-full sm:w-auto"
+                disabled={!online || valid === 0}
+                isLoading={progress !== null}
+                onClick={() => void send(view.rows)}
+              >
+                {t(`button.${itemLabel}`, { count: valid })}
+              </Button>
+            </div>
           )}
         </Preview>
       )}
@@ -205,18 +212,14 @@ function Alert({ children }: { children: string }) {
   )
 }
 
-const isErrorCode = (code: IssueCode): code is ErrorCode => (ERROR_CODES as readonly string[]).includes(code)
-
-/** One line per issue, each naming its column: the same in the preview and in the result. */
-function RowIssues({ issues }: { issues: RowIssue[] }) {
-  const { t } = useTranslation('imports')
-  const { t: tError } = useTranslation('errors')
-
-  return issues.map(({ header, code }) => (
-    <p key={`${header}:${code}`} className="text-muted">
-      {`${header}: ${isErrorCode(code) ? translateErrorCode(tError, code) : t(`issue.${code}`)}`}
-    </p>
-  ))
+/** The preview's heading, which is also announced. */
+function summaryOf(t: TFunction<'imports'>, file: string, rows: ImportRow<unknown>[]) {
+  const errors = rows.filter((row) => row.issues.length > 0).length
+  return t('summary', {
+    file,
+    ready: t('ready', { count: rows.length - errors }),
+    errors: t('withErrors', { count: errors }),
+  })
 }
 
 function Preview<T>({
@@ -245,11 +248,7 @@ function Preview<T>({
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold break-words">
-        {t('summary', {
-          file: fileName,
-          ready: t('ready', { count: valid }),
-          errors: t('withErrors', { count: withErrors.length }),
-        })}
+        {summaryOf(t, fileName, rows)}
       </h2>
 
       {unknownHeaders.length > 0 && (
@@ -283,87 +282,6 @@ function Preview<T>({
       {unlisted > 0 && <p className="text-sm text-muted">{t('readyUnlisted', { count: unlisted })}</p>}
 
       {children(valid)}
-    </div>
-  )
-}
-
-/** What happened to each row. Rendered by the page, so that it outlives the panel. */
-export function ImportResult({ outcomes, itemLabel }: { outcomes: ImportOutcome[] | null; itemLabel: ItemLabel }) {
-  const { t } = useTranslation('imports')
-  const { t: tError } = useTranslation('errors')
-  const created = outcomes?.filter((outcome) => outcome.status === 'created') ?? []
-  const notCreated = outcomes?.filter((outcome) => outcome.status !== 'created') ?? []
-  const count = (status: ImportOutcome['status']) => notCreated.filter((outcome) => outcome.status === status).length
-
-  const summary = outcomes
-    ? [
-        t(`created.${itemLabel}`, { count: created.length }),
-        ...(count('refused') ? [t('refused', { count: count('refused') })] : []),
-        ...(count('invalid') ? [t('invalid', { count: count('invalid') })] : []),
-        ...(count('unconfirmed') ? [t('unconfirmed', { count: count('unconfirmed') })] : []),
-        ...(count('not_imported') ? [t('notImported', { count: count('not_imported') })] : []),
-      ].join(' · ')
-    : ''
-
-  /** `undefined` for a row that was simply never sent. */
-  function reason({ status, error }: ImportOutcome) {
-    if (error) return translateErrorCode(tError, error.code, error.params as Record<string, string>)
-    return status === 'refused' ? t('browserError') : undefined
-  }
-
-  const row = (outcome: ImportOutcome) => (
-    <div className="flex items-center gap-2">
-      <span className="shrink-0 text-muted tabular-nums">{t('row', { number: outcome.rowNumber })}</span>
-      <span className="min-w-0 flex-1 font-medium break-words">{outcome.title}</span>
-      {outcome.status !== 'created' && (
-        <Badge tone={outcome.status === 'refused' || outcome.status === 'invalid' ? 'danger' : 'warning'}>
-          {t(`status.${outcome.status}`)}
-        </Badge>
-      )}
-    </div>
-  )
-
-  return (
-    <div className={outcomes ? 'flex flex-col gap-4' : 'sr-only'}>
-      <p role="status" className="text-lg font-semibold">
-        {summary}
-      </p>
-
-      {notCreated.length > 0 && (
-        <>
-          <h2 className="text-base font-semibold">{t('notCreatedRows')}</h2>
-          <Card padding="none">
-            <ul className="divide-y divide-line">
-              {notCreated.map((outcome) => (
-                <li key={outcome.rowNumber} className="flex flex-col gap-1.5 px-5 py-3 text-sm">
-                  {row(outcome)}
-                  {outcome.issues !== undefined && <RowIssues issues={outcome.issues} />}
-                  {reason(outcome) !== undefined && <p className="text-muted">{reason(outcome)}</p>}
-                  {outcome.columns !== undefined && outcome.columns.length > 0 && (
-                    <p className="text-muted">{t('columns', { columns: outcome.columns.join(', ') })}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <p className="text-sm text-muted">{t('retryHint')}</p>
-        </>
-      )}
-
-      {created.length > 0 && (
-        <>
-          <h2 className="text-base font-semibold">{t('createdRows')}</h2>
-          <Card padding="none">
-            <ul className="divide-y divide-line">
-              {created.map((outcome) => (
-                <li key={outcome.rowNumber} className="px-5 py-3 text-sm">
-                  {row(outcome)}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </>
-      )}
     </div>
   )
 }

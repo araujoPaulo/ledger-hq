@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ImportPanel, ImportResult, type ImportOutcome } from '../import/ImportPanel'
+import { ImportPanel } from '../import/ImportPanel'
+import { ImportResult, type ImportOutcome } from '../import/ImportResult'
 import type { SheetRow } from '../import/sheet'
 import { PageHeader } from '../ui'
 import { importClient, listClients } from './api'
 import { buildClientTemplate, CLIENT_SHEET, parseClientRows, type ClientColumn } from './clientImport'
 
-// Fetched directly rather than through the query cache: a stale list would let through a NIF that already exists.
+// Fetched directly rather than through the query cache, for the newest list there is. It can still be out of date (the
+// service worker answers from its own cache when the network is slow), and then the server refuses the existing NIF.
 async function parse(rows: SheetRow<ClientColumn>[]) {
   const existing = await listClients({ includeArchived: true })
   const today = new Date().toISOString().slice(0, 10)
@@ -34,6 +36,7 @@ export function ClientImportPage() {
         onFinished={(finished) => {
           setOutcomes(finished)
           void queryClient.invalidateQueries({ queryKey: ['clients'] })
+          void queryClient.invalidateQueries({ queryKey: ['alerts'] })
         }}
       />
 

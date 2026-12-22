@@ -24,6 +24,12 @@
     "credentials_one": "Import {{count}} credential",
     "credentials_other": "Import {{count}} credentials"
   },
+  "importing": {
+    "clients_one": "Importing {{count}} client…",
+    "clients_other": "Importing {{count}} clients…",
+    "credentials_one": "Importing {{count}} credential…",
+    "credentials_other": "Importing {{count}} credentials…"
+  },
   "progress": {
     "clients_one": "Importing {{done}} of {{count}} client…",
     "clients_other": "Importing {{done}} of {{count}} clients…",

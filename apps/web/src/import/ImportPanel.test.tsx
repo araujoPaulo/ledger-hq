@@ -97,6 +97,41 @@ describe('ImportPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('builds one template on a double click, and shows that it is being built', async () => {
+    let finish!: (blob: Blob) => void
+    const buildTemplate = vi.fn(() => new Promise<Blob>((resolve) => (finish = resolve)))
+    renderPanel({ buildTemplate })
+    const download = await screen.findByRole('button', { name: 'Descarregar modelo' })
+
+    await userEvent.dblClick(download)
+    expect(download).toHaveAttribute('aria-busy', 'true')
+    expect(download).toBeDisabled()
+
+    await act(async () => finish(new Blob()))
+    expect(download).toBeEnabled()
+    expect(buildTemplate).toHaveBeenCalledTimes(1)
+    expect(downloadBlob).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts the rows beside the import button, and announces only the start', async () => {
+    const finishSend: (() => void)[] = []
+    const send = vi.fn(() => new Promise<void>((resolve) => finishSend.push(resolve)))
+    renderPanel({ send })
+    await choose()
+    const button = await screen.findByRole('button', { name: /^importar 2/i })
+    await userEvent.click(button)
+
+    const counter = screen.getByText('A importar 0 de 2 credenciais…')
+    expect(counter.closest('[role="status"]')).toBeNull()
+    expect(counter.parentElement).toContainElement(button)
+    expect(screen.getByRole('status')).toHaveTextContent('A importar 2 credenciais…')
+
+    await act(async () => finishSend[0]!())
+    expect(counter).toHaveTextContent('A importar 1 de 2 credenciais…')
+    expect(screen.getByRole('status')).toHaveTextContent('A importar 2 credenciais…')
+    await act(async () => finishSend[1]!())
+  })
+
   it('stops sending once unmounted, and still reports the outcomes', async () => {
     let finishSend!: () => void
     const send = vi.fn(() => new Promise<void>((resolve) => (finishSend = resolve)))
