@@ -103,9 +103,8 @@ export class CredentialsService {
 
 /**
  * `Credential` carries exactly one unique constraint (`[clientId, platformId,
- * label]`), unlike `Client.taxId`, which shares its table with no other
- * unique column — so, unlike `clients.service.ts`'s `targetsTaxId`, no
- * target-column check is needed to know which constraint fired.
+ * label]`), so no target-column check is needed to know which constraint
+ * fired.
  */
 function toLabelConflictOr(error: unknown, label: string): unknown {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
