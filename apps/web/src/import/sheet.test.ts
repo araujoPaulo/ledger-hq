@@ -114,6 +114,17 @@ describe('readSheet', () => {
     expect(rows[0]?.cells).toEqual({ name: { kind: 'error' }, taxId: { kind: 'error' }, born: { kind: 'error' } })
   })
 
+  it('gives a merged range its value in the top-left cell only', async () => {
+    const { workbook, sheet } = workbookOf([HEADERS, ['Ana'], [], ['Rui']])
+    sheet.mergeCells('A2:B3')
+    sheet.mergeCells('A4:C4')
+    const result = await readSheet(await toBytes(workbook), spec)
+    expect(result.ok && result.rows).toEqual([
+      { rowNumber: 2, cells: { name: text('Ana') } },
+      { rowNumber: 4, cells: { name: text('Rui') } },
+    ])
+  })
+
   it('reports unknown headers and ignores their cells', async () => {
     const result = await read([[...HEADERS, 'Extra'], ['a', 'b', '', 'x'], ['', '', '', 'only unknown']])
     expect(result).toEqual({

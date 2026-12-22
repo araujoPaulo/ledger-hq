@@ -95,6 +95,8 @@ function findColumns<K extends string>(
 
 /** `undefined` for an empty cell. */
 function toCell(cell: ExcelCell): Cell | undefined {
+  // ExcelJS repeats a merged range's value in every cell of it; Excel stores it in the top-left one only.
+  if (cell.master !== cell) return undefined
   const value = cell.value
   if (value && typeof value === 'object' && ('formula' in value || 'sharedFormula' in value)) {
     // `value` drops a falsy result (0, false); `cell.result` keeps it.
