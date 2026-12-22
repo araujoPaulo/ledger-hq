@@ -16,7 +16,6 @@ function taxIdConflict(): InstanceType<typeof Prisma.PrismaClientKnownRequestErr
   return new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`taxId`)', {
     code: 'P2002',
     clientVersion: 'test',
-    meta: { target: ['taxId'] },
   })
 }
 
@@ -75,16 +74,5 @@ describe('ClientsService — the tax-id unique-constraint race', () => {
     const service = new ClientsService(fakePrisma({ create: vi.fn().mockRejectedValue(boom) }))
 
     await expect(service.create(company)).rejects.toBe(boom)
-  })
-
-  it('rethrows a P2002 on a different column unchanged', async () => {
-    const otherConflict = new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`id`)', {
-      code: 'P2002',
-      clientVersion: 'test',
-      meta: { target: ['id'] },
-    })
-    const service = new ClientsService(fakePrisma({ create: vi.fn().mockRejectedValue(otherConflict) }))
-
-    await expect(service.create(company)).rejects.toBe(otherConflict)
   })
 })

@@ -7,6 +7,8 @@ import type { CreateClientInput, UpdateClientInput } from '@ledger-hq/domain'
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected: `emitDecoratorMetadata` needs the real class reference, not a type-only one.
 import { PrismaService } from '../common/prisma.service.js'
 
+type Db = Prisma.TransactionClient
+
 export type ListFilters = {
   kind?: Client['kind']
   search?: string
@@ -17,11 +19,11 @@ export type ListFilters = {
 export class ClientsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(input: CreateClientInput): Promise<Client> {
-    await this.assertTaxIdFree(input.taxId)
+  async create(input: CreateClientInput, db: Db = this.prisma): Promise<Client> {
+    await this.assertTaxIdFree(input.taxId, db)
 
     try {
-      return await this.prisma.client.create({
+      return await db.client.create({
         data: { id: uuidv7(), ...toPersistedFields(input) } as Prisma.ClientUncheckedCreateInput,
       })
     } catch (error) {
@@ -49,8 +51,8 @@ export class ClientsService {
     })
   }
 
-  async findOne(id: string): Promise<Client> {
-    const client = await this.prisma.client.findUnique({ where: { id } })
+  async findOne(id: string, db: Db = this.prisma): Promise<Client> {
+    const client = await db.client.findUnique({ where: { id } })
     if (!client) throw new AppError('common.not_found', {}, 404)
 
     return client
@@ -114,8 +116,8 @@ export class ClientsService {
     })
   }
 
-  private async assertTaxIdFree(taxId: string): Promise<void> {
-    const clash = await this.prisma.client.findUnique({ where: { taxId } })
+  private async assertTaxIdFree(taxId: string, db: Db = this.prisma): Promise<void> {
+    const clash = await db.client.findUnique({ where: { taxId } })
     if (clash) throw new AppError('clients.tax_id_taken', { taxId }, 409)
   }
 }
@@ -139,21 +141,17 @@ function toPersistedFields(input: Record<string, unknown>): Record<string, unkno
  * gap by turning the database's own unique-constraint violation — the
  * guarantee that actually holds — into the same domain error, instead of
  * letting it fall through to the catch-all filter as an opaque 500.
+ *
+ * `taxId` is `Client`'s only unique constraint besides `id`, a uuidv7 that
+ * will not realistically collide, so no target-column check is needed to know
+ * which constraint fired. (Such a check would also be unreliable here: the
+ * driver adapter in use does not populate `error.meta.target` for a
+ * unique-constraint violation.)
  */
 function toTaxIdConflictOr(error: unknown, taxId: string): unknown {
-  if (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002' &&
-    targetsTaxId(error.meta)
-  ) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
     return new AppError('clients.tax_id_taken', { taxId }, 409)
   }
 
   return error
-}
-
-function targetsTaxId(meta: Record<string, unknown> | undefined): boolean {
-  const target = meta?.target
-  if (Array.isArray(target)) return target.includes('taxId')
-  return typeof target === 'string' && target.includes('taxId')
 }
