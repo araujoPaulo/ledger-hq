@@ -18,6 +18,10 @@ const NOTICE = 'Apaga o ficheiro.'
 const page = (outcomes: ImportOutcome[] | null, notice?: string) => (
   <I18nextProvider i18n={i18next}>
     <button type="button">before</button>
+    <input type="file" aria-label="file" />
+    <input type="password" aria-label="password" />
+    <textarea aria-label="notes" />
+    <select aria-label="kind" />
     <ImportResult outcomes={outcomes} itemLabel="clients" notice={notice} />
   </I18nextProvider>
 )
@@ -50,7 +54,7 @@ describe('ImportResult', () => {
     expect(result).toHaveFocus()
     expect(result.textContent?.startsWith(NOTICE)).toBe(true)
     // The focused element's name is read out; a live region would repeat it.
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -67,6 +71,32 @@ describe('ImportResult', () => {
     expect(before).toHaveFocus()
     expect(screen.queryByRole('group')).not.toBeInTheDocument()
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['password', 'notes', 'kind'])('leaves the user in the %s field, and announces the result instead', (field) => {
+    const { rerender } = render(page(null, NOTICE))
+    const region = screen.getByRole('status')
+    screen.getByLabelText(field).focus()
+    rerender(page(OUTCOMES, NOTICE))
+
+    expect(screen.getByLabelText(field)).toHaveFocus()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    // The same region, there from the start, or its text would not be announced.
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region).toHaveTextContent(`1 cliente criado · 1 linha com erros. ${NOTICE}`)
+
+    rerender(page(null, NOTICE))
+    expect(region).toBeEmptyDOMElement()
+  })
+
+  it.each(['file', 'before'])('takes the focus from the %s control, where nothing is typed', (control) => {
+    const { rerender } = render(page(null))
+    ;(screen.queryByLabelText(control) ?? screen.getByRole('button', { name: control })).focus()
+    rerender(page(OUTCOMES))
+
+    expect(screen.getByRole('group')).toHaveFocus()
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('moves there again for the result of the next file', () => {

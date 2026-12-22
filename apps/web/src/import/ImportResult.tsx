@@ -1,5 +1,5 @@
 // What an import did with each row, and how the issues of a row are worded.
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ERROR_CODES, type ErrorCode } from '@ledger-hq/domain'
@@ -41,11 +41,25 @@ export type ImportResultProps = {
   notice?: string | undefined
 }
 
+const NOT_TYPED_IN = ['file', 'button', 'submit', 'reset', 'image', 'checkbox', 'radio', 'range', 'color']
+
+/** Whether the user is in a field, where moving the focus would send the rest of what they type elsewhere. */
+function isInField() {
+  const active = document.activeElement
+  if (active instanceof HTMLInputElement) return !NOT_TYPED_IN.includes(active.type)
+  return (
+    active instanceof HTMLTextAreaElement ||
+    active instanceof HTMLSelectElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  )
+}
+
 /**
  * What happened to each row. Rendered by the page, so that it outlives the panel.
  *
  * As outcomes arrive it takes the focus and the screen: the import button may be far below. Its name is the summary
- * and the notice, so a screen reader reads both out once; a live region would repeat them.
+ * and the notice, so a screen reader reads both out once; a live region would repeat them. Only a user who is in a
+ * field, such as the master password after the vault locked, is left there, and the live region is used instead.
  */
 export function ImportResult({ outcomes, itemLabel, notice }: ImportResultProps) {
   const { t } = useTranslation('imports')
@@ -53,13 +67,26 @@ export function ImportResult({ outcomes, itemLabel, notice }: ImportResultProps)
   const id = useId()
   const resultRef = useRef<HTMLDivElement>(null)
 
+  /** The outcomes that arrived while the user was in a field. */
+  const [unfocused, setUnfocused] = useState<ImportOutcome[] | null>(null)
+
   useEffect(() => {
     if (outcomes === null) return
+    if (isInField()) {
+      setUnfocused(outcomes)
+      return
+    }
     resultRef.current?.scrollIntoView({ block: 'start' })
     resultRef.current?.focus({ preventScroll: true })
   }, [outcomes])
 
-  if (outcomes === null) return null
+  // Always present, so that what appears in it is announced.
+  const announce = (text: string) => (
+    <p role="status" className="sr-only">
+      {text}
+    </p>
+  )
+  if (outcomes === null) return announce('')
 
   const created = outcomes.filter((outcome) => outcome.status === 'created')
   const notCreated = outcomes.filter((outcome) => outcome.status !== 'created')
@@ -92,57 +119,60 @@ export function ImportResult({ outcomes, itemLabel, notice }: ImportResultProps)
   )
 
   return (
-    <div
-      ref={resultRef}
-      role="group"
-      aria-labelledby={notice === undefined ? `${id}-summary` : `${id}-summary ${id}-notice`}
-      tabIndex={-1}
-      className="flex scroll-mt-4 flex-col gap-4 outline-none"
-    >
-      {notice !== undefined && (
-        <Callout tone="warning" icon={TriangleAlert}>
-          <span id={`${id}-notice`}>{notice}</span>
-        </Callout>
-      )}
-      <p id={`${id}-summary`} className="text-lg font-semibold">
-        {summary}
-      </p>
+    <>
+      {announce(unfocused === outcomes ? [summary, notice].filter(Boolean).join('. ') : '')}
+      <div
+        ref={resultRef}
+        role="group"
+        aria-labelledby={notice === undefined ? `${id}-summary` : `${id}-summary ${id}-notice`}
+        tabIndex={-1}
+        className="flex scroll-mt-4 flex-col gap-4 outline-none"
+      >
+        {notice !== undefined && (
+          <Callout tone="warning" icon={TriangleAlert}>
+            <span id={`${id}-notice`}>{notice}</span>
+          </Callout>
+        )}
+        <p id={`${id}-summary`} className="text-lg font-semibold">
+          {summary}
+        </p>
 
-      {notCreated.length > 0 && (
-        <>
-          <h2 className="text-base font-semibold">{t('notCreatedRows')}</h2>
-          <Card padding="none">
-            <ul className="divide-y divide-line">
-              {notCreated.map((outcome) => (
-                <li key={outcome.rowNumber} className="flex flex-col gap-1.5 px-5 py-3 text-sm">
-                  {row(outcome)}
-                  {outcome.issues !== undefined && <RowIssues issues={outcome.issues} />}
-                  {reason(outcome) !== undefined && <p className="text-muted">{reason(outcome)}</p>}
-                  {outcome.columns !== undefined && outcome.columns.length > 0 && (
-                    <p className="text-muted">{t('columns', { columns: outcome.columns.join(', ') })}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <p className="text-sm text-muted">{t('retryHint')}</p>
-        </>
-      )}
+        {notCreated.length > 0 && (
+          <>
+            <h2 className="text-base font-semibold">{t('notCreatedRows')}</h2>
+            <Card padding="none">
+              <ul className="divide-y divide-line">
+                {notCreated.map((outcome) => (
+                  <li key={outcome.rowNumber} className="flex flex-col gap-1.5 px-5 py-3 text-sm">
+                    {row(outcome)}
+                    {outcome.issues !== undefined && <RowIssues issues={outcome.issues} />}
+                    {reason(outcome) !== undefined && <p className="text-muted">{reason(outcome)}</p>}
+                    {outcome.columns !== undefined && outcome.columns.length > 0 && (
+                      <p className="text-muted">{t('columns', { columns: outcome.columns.join(', ') })}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+            <p className="text-sm text-muted">{t('retryHint')}</p>
+          </>
+        )}
 
-      {created.length > 0 && (
-        <>
-          <h2 className="text-base font-semibold">{t('createdRows')}</h2>
-          <Card padding="none">
-            <ul className="divide-y divide-line">
-              {created.map((outcome) => (
-                <li key={outcome.rowNumber} className="px-5 py-3 text-sm">
-                  {row(outcome)}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </>
-      )}
-    </div>
+        {created.length > 0 && (
+          <>
+            <h2 className="text-base font-semibold">{t('createdRows')}</h2>
+            <Card padding="none">
+              <ul className="divide-y divide-line">
+                {created.map((outcome) => (
+                  <li key={outcome.rowNumber} className="px-5 py-3 text-sm">
+                    {row(outcome)}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </>
+        )}
+      </div>
+    </>
   )
 }

@@ -298,6 +298,28 @@ describe('CredentialImportPage', () => {
     expect(posts()).toHaveLength(2)
   })
 
+  it('leaves the user typing the master password when the result arrives after the vault locked', async () => {
+    let finish!: () => void
+    answerPost = (save) => new Promise((resolve) => (finish = () => resolve(save())))
+    renderPage()
+    await preview([ana, rui])
+    await userEvent.click(importButton())
+    await waitFor(() => expect(posts()).toHaveLength(1))
+
+    act(() => lockVault())
+    await lockedHeading()
+    const field = screen.getByLabelText('Palavra-passe mestra')
+    await userEvent.click(field)
+    await userEvent.keyboard('inventada')
+    await act(async () => finish())
+    expect(await screen.findByText('1 credencial criada · 1 linha não importada')).toBeInTheDocument()
+
+    await userEvent.keyboard('/resto')
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('inventada/resto')
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+  })
+
   it('drops the preview when the vault locks before the import', async () => {
     renderPage()
     await preview([ana])
