@@ -1,7 +1,7 @@
 # Excel import of clients and credentials: design
 
 **Date:** 2026-12-22
-**Status:** draft, awaiting approval
+**Status:** approved 2026-12-22
 
 ## 1. Intent
 
@@ -93,7 +93,7 @@ over, from the later of "Início" and "Gerar obrigações desde". A row that sta
 before today and leaves the second empty can therefore produce overdue
 obligations. The header note and the instructions explain this, and the preview
 shows a warning with the number of rows affected. It does not block the import.
-(Proposed; the user has yet to confirm.)
+(Confirmed by the user.)
 
 **Existing NIF.** The row is an error, including when that client is archived.
 When a NIF repeats within the file, the first valid row is imported and the
