@@ -38,12 +38,15 @@
   },
   "refused_one": "{{count}} row refused",
   "refused_other": "{{count}} rows refused",
+  "invalid_one": "{{count}} row with errors",
+  "invalid_other": "{{count}} rows with errors",
   "unconfirmed_one": "{{count}} row unconfirmed",
   "unconfirmed_other": "{{count}} rows unconfirmed",
   "notImported_one": "{{count}} row not imported",
   "notImported_other": "{{count}} rows not imported",
   "status": {
     "refused": "Refused",
+    "invalid": "With errors",
     "unconfirmed": "Unconfirmed",
     "not_imported": "Not imported"
   },

@@ -142,16 +142,39 @@ describe('ClientImportPage', () => {
 
     await userEvent.click(importButton())
 
-    expect(await screen.findByText('1 cliente criado · 1 linha recusada')).toHaveAttribute('role', 'status')
+    expect(await screen.findByText('1 cliente criado · 1 linha recusada · 1 linha com erros')).toHaveAttribute(
+      'role',
+      'status',
+    )
     expect(importClient.mock.calls.map(([input]) => input.client.taxId)).toEqual(['256781230', '501442600'])
-    expect(items()[0]).toMatch(/Linha 4.*Rui Inventado.*Recusada.*Já existe um cliente com o NIF 501442600\./)
-    expect(items()[1]).toMatch(/Linha 2.*Ana Inventada/)
+    // Not created, in file order: the row the preview refused, then the one the server refused.
+    expect(items()[0]).toMatch(/Linha 3.*Zé Errado.*Com erros.*NIF: valor inválido/)
+    expect(items()[1]).toMatch(/Linha 4.*Rui Inventado.*Recusada.*Já existe um cliente com o NIF 501442600\./)
+    expect(items()[2]).toMatch(/Linha 2.*Ana Inventada/)
+    expect(items()).toHaveLength(3)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['clients'] })
     // The result replaces the preview.
     expect(screen.queryByRole('button', { name: /^importar/i })).not.toBeInTheDocument()
 
     await preview([eva])
     expect(screen.queryByText(/cliente criado/)).not.toBeInTheDocument()
+  })
+
+  it('lists a row the preview refused with every issue worded as in the preview', async () => {
+    const twice: Row = { ...bad, Contabilidade: '', Email: 'sem arroba' }
+    renderPage()
+    await preview([ana, twice])
+    const reasons = () =>
+      within(screen.getAllByRole('listitem')[0]!)
+        .getAllByText(/: /)
+        .map((line) => line.textContent)
+    const inPreview = reasons()
+    expect(inPreview).toEqual(['NIF: valor inválido', 'Contabilidade: obrigatório', 'Email: valor inválido'])
+
+    await userEvent.click(importButton())
+
+    await screen.findByText('1 cliente criado · 1 linha com erros')
+    expect(reasons()).toEqual(inPreview)
   })
 
   it('names the columns of a row the server found invalid, and words a failure in the browser', async () => {
@@ -233,14 +256,17 @@ describe('ClientImportPage', () => {
   it('shows unconfirmed and not imported rows when the connection drops', async () => {
     importClient.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError('common.offline', {}, 0))
     renderPage()
-    await preview([ana, rui, eva])
+    await preview([ana, rui, eva, bad])
 
     await userEvent.click(importButton())
 
     expect(
-      await screen.findByText('1 cliente criado · 1 linha por confirmar · 1 linha não importada'),
+      await screen.findByText(
+        '1 cliente criado · 1 linha com erros · 1 linha por confirmar · 1 linha não importada',
+      ),
     ).toBeInTheDocument()
-    const [unconfirmed, notImported] = items()
+    const [unconfirmed, notImported, invalid] = items()
+    expect(invalid).toMatch(/Linha 5.*Zé Errado.*Com erros.*NIF: valor inválido/)
     expect(unconfirmed).toMatch(/Rui Inventado.*Por confirmar.*Sem ligação ao servidor\./)
     expect(notImported).toMatch(/Eva Inventada.*Não importada/)
     expect(importClient).toHaveBeenCalledTimes(2)

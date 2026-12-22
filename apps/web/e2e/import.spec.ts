@@ -82,7 +82,9 @@ test('imports clients from the downloaded template', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'modelo-clientes.xlsx: 2 prontas, 1 com erros' })).toBeVisible()
   await expect(page.getByText('NIF: valor inválido')).toBeVisible()
   await page.getByRole('button', { name: 'Importar 2 clientes' }).click()
-  await expect(page.getByRole('status').filter({ hasText: '2 clientes criados' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '2 clientes criados · 1 linha com erros' })).toBeVisible()
+  const refused = page.getByRole('listitem').filter({ hasText: 'Importada Errada' })
+  await expect(refused.getByText('NIF: valor inválido')).toBeVisible()
 
   await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
   await expect(page.getByRole('link', { name: 'Importada Dois' })).toBeVisible()

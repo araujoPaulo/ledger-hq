@@ -38,12 +38,15 @@
   },
   "refused_one": "{{count}} linha recusada",
   "refused_other": "{{count}} linhas recusadas",
+  "invalid_one": "{{count}} linha com erros",
+  "invalid_other": "{{count}} linhas com erros",
   "unconfirmed_one": "{{count}} linha por confirmar",
   "unconfirmed_other": "{{count}} linhas por confirmar",
   "notImported_one": "{{count}} linha não importada",
   "notImported_other": "{{count}} linhas não importadas",
   "status": {
     "refused": "Recusada",
+    "invalid": "Com erros",
     "unconfirmed": "Por confirmar",
     "not_imported": "Não importada"
   },

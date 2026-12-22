@@ -9,14 +9,21 @@ import { ApiError } from '../api/client'
 import { ErrorMessage, translateErrorCode } from '../shell/ErrorMessage'
 import { useOnlineStatus } from '../shell/useOnlineStatus'
 import { Badge, Button, Callout, Card, FilePicker } from '../ui'
-import type { ImportRow, IssueCode } from './rows'
+import type { ImportRow, IssueCode, RowIssue } from './rows'
 import { type RowOutcome, runImport } from './runImport'
 import { MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readSheet, type FileProblem, type SheetRow, type SheetSpec } from './sheet'
 import { downloadBlob } from './template'
 
 type ItemLabel = 'clients' | 'credentials'
-/** `columns` names the headers the server found invalid in a refused row. */
-export type ImportOutcome = RowOutcome & { columns?: string[] }
+/**
+ * What happened to one row of the file. `invalid` is a row the preview refused, which was never sent, with its
+ * `issues`; `columns` names the headers the server found invalid in a refused row. It never carries an `input`.
+ */
+export type ImportOutcome = Omit<RowOutcome, 'status'> & {
+  status: RowOutcome['status'] | 'invalid'
+  columns?: string[]
+  issues?: RowIssue[]
+}
 
 export type ImportPanelProps<K extends string, T> = {
   spec: SheetSpec<K>
@@ -109,12 +116,12 @@ export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) 
     if (running.current) return
     running.current = true
     const total = rows.filter((row) => row.input !== null).length
-    const outcomes: ImportOutcome[] = []
+    const sent: ImportOutcome[] = []
     setProgress({ done: 0, total })
     await runImport(rows, props.send, {
       onOutcome: (outcome) => {
-        outcomes.push(withColumns(outcome, spec))
-        if (mounted.current) setProgress({ done: outcomes.length, total })
+        sent.push(withColumns(outcome, spec))
+        if (mounted.current) setProgress({ done: sent.length, total })
       },
       // Once the panel is gone (the page was left, or the vault locked), nothing more is sent.
       shouldStop: () => !mounted.current || (props.shouldStop?.() ?? false),
@@ -125,7 +132,10 @@ export function ImportPanel<K extends string, T>(props: ImportPanelProps<K, T>) 
       setView(null)
       setProgress(null)
     }
-    props.onFinished(outcomes)
+    const invalid: ImportOutcome[] = rows
+      .filter((row) => row.input === null)
+      .map(({ rowNumber, title, issues }) => ({ rowNumber, title, status: 'invalid', issues }))
+    props.onFinished([...sent, ...invalid].sort((a, b) => a.rowNumber - b.rowNumber))
   }
 
   const status = reading
@@ -197,6 +207,18 @@ function Alert({ children }: { children: string }) {
 
 const isErrorCode = (code: IssueCode): code is ErrorCode => (ERROR_CODES as readonly string[]).includes(code)
 
+/** One line per issue, each naming its column: the same in the preview and in the result. */
+function RowIssues({ issues }: { issues: RowIssue[] }) {
+  const { t } = useTranslation('imports')
+  const { t: tError } = useTranslation('errors')
+
+  return issues.map(({ header, code }) => (
+    <p key={`${header}:${code}`} className="text-muted">
+      {`${header}: ${isErrorCode(code) ? translateErrorCode(tError, code) : t(`issue.${code}`)}`}
+    </p>
+  ))
+}
+
 function Preview<T>({
   fileName,
   rows,
@@ -209,7 +231,6 @@ function Preview<T>({
   children: (valid: number) => ReactNode
 }) {
   const { t } = useTranslation('imports')
-  const { t: tError } = useTranslation('errors')
   const withErrors = rows.filter((row) => row.issues.length > 0)
   const warned = rows.filter((row) => row.issues.length === 0 && row.warnings.length > 0)
   const valid = rows.length - withErrors.length
@@ -252,11 +273,7 @@ function Preview<T>({
                     <span className="min-w-0 flex-1 font-medium break-words">{row.title}</span>
                     <Badge tone={failed ? 'danger' : 'warning'}>{t(failed ? 'error' : 'warning')}</Badge>
                   </div>
-                  {[...row.issues, ...row.warnings].map(({ header, code }) => (
-                    <p key={`${header}:${code}`} className="text-muted">
-                      {`${header}: ${isErrorCode(code) ? translateErrorCode(tError, code) : t(`issue.${code}`)}`}
-                    </p>
-                  ))}
+                  <RowIssues issues={[...row.issues, ...row.warnings]} />
                 </li>
               )
             })}
@@ -276,12 +293,13 @@ export function ImportResult({ outcomes, itemLabel }: { outcomes: ImportOutcome[
   const { t: tError } = useTranslation('errors')
   const created = outcomes?.filter((outcome) => outcome.status === 'created') ?? []
   const notCreated = outcomes?.filter((outcome) => outcome.status !== 'created') ?? []
-  const count = (status: RowOutcome['status']) => notCreated.filter((outcome) => outcome.status === status).length
+  const count = (status: ImportOutcome['status']) => notCreated.filter((outcome) => outcome.status === status).length
 
   const summary = outcomes
     ? [
         t(`created.${itemLabel}`, { count: created.length }),
         ...(count('refused') ? [t('refused', { count: count('refused') })] : []),
+        ...(count('invalid') ? [t('invalid', { count: count('invalid') })] : []),
         ...(count('unconfirmed') ? [t('unconfirmed', { count: count('unconfirmed') })] : []),
         ...(count('not_imported') ? [t('notImported', { count: count('not_imported') })] : []),
       ].join(' · ')
@@ -298,7 +316,9 @@ export function ImportResult({ outcomes, itemLabel }: { outcomes: ImportOutcome[
       <span className="shrink-0 text-muted tabular-nums">{t('row', { number: outcome.rowNumber })}</span>
       <span className="min-w-0 flex-1 font-medium break-words">{outcome.title}</span>
       {outcome.status !== 'created' && (
-        <Badge tone={outcome.status === 'refused' ? 'danger' : 'warning'}>{t(`status.${outcome.status}`)}</Badge>
+        <Badge tone={outcome.status === 'refused' || outcome.status === 'invalid' ? 'danger' : 'warning'}>
+          {t(`status.${outcome.status}`)}
+        </Badge>
       )}
     </div>
   )
@@ -317,6 +337,7 @@ export function ImportResult({ outcomes, itemLabel }: { outcomes: ImportOutcome[
               {notCreated.map((outcome) => (
                 <li key={outcome.rowNumber} className="flex flex-col gap-1.5 px-5 py-3 text-sm">
                   {row(outcome)}
+                  {outcome.issues !== undefined && <RowIssues issues={outcome.issues} />}
                   {reason(outcome) !== undefined && <p className="text-muted">{reason(outcome)}</p>}
                   {outcome.columns !== undefined && outcome.columns.length > 0 && (
                     <p className="text-muted">{t('columns', { columns: outcome.columns.join(', ') })}</p>

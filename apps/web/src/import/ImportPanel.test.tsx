@@ -100,7 +100,15 @@ describe('ImportPanel', () => {
   it('stops sending once unmounted, and still reports the outcomes', async () => {
     let finishSend!: () => void
     const send = vi.fn(() => new Promise<void>((resolve) => (finishSend = resolve)))
-    const { props, unmount } = renderPanel({ send })
+    const invalid: ImportRow<string> = {
+      rowNumber: 3,
+      title: 'Row 3',
+      input: null,
+      issues: [{ header: 'Nome', code: 'required' }],
+      warnings: [],
+    }
+    const parse = async () => [rows[0]!, invalid, { ...rows[1]!, rowNumber: 4, title: 'Row 4' }]
+    const { props, unmount } = renderPanel({ send, parse })
     await choose()
     await userEvent.click(await screen.findByRole('button', { name: /^importar 2/i }))
 
@@ -110,7 +118,9 @@ describe('ImportPanel', () => {
     expect(send).toHaveBeenCalledTimes(1)
     expect(props.onFinished).toHaveBeenCalledWith([
       { rowNumber: 2, title: 'Row 2', status: 'created' },
-      { rowNumber: 3, title: 'Row 3', status: 'not_imported' },
+      // In file order, and with nothing of any `input`.
+      { rowNumber: 3, title: 'Row 3', status: 'invalid', issues: [{ header: 'Nome', code: 'required' }] },
+      { rowNumber: 4, title: 'Row 4', status: 'not_imported' },
     ])
   })
 })
