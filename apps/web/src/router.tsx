@@ -3,6 +3,7 @@ import { AppLayout } from './shell/AppLayout'
 import { RequireSession } from './auth/RequireSession'
 import { ClientListPage } from './clients/ClientListPage'
 import { ClientFormPage } from './clients/ClientFormPage'
+import { ClientImportPage } from './clients/ClientImportPage'
 import { ClientDetailPage } from './clients/ClientDetailPage'
 import { ClientEditPage } from './clients/ClientEditPage'
 import { VaultSetupPage } from './vault/VaultSetupPage'
@@ -38,6 +39,12 @@ const clientNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/clients/new',
   component: ClientFormPage,
+})
+
+const clientImportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/clients/import',
+  component: ClientImportPage,
 })
 
 const clientDetailRoute = createRoute({
@@ -87,6 +94,7 @@ export const router = createRouter({
     indexRoute,
     clientsRoute,
     clientNewRoute,
+    clientImportRoute,
     clientDetailRoute,
     clientEditRoute,
     vaultSetupRoute,

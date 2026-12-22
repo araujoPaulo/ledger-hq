@@ -1,0 +1,94 @@
+{
+  "link": "Importar",
+  "clients": {
+    "title": "Importar clientes",
+    "description": "Descarrega o modelo, preenche-o e escolhe o ficheiro. A importação só cria clientes novos."
+  },
+  "download": "Descarregar modelo",
+  "choose": "Escolher ficheiro",
+  "reading": "A ler o ficheiro…",
+  "row": "Linha {{number}}",
+  "error": "Erro",
+  "warning": "Aviso",
+  "ready_one": "{{count}} pronta",
+  "ready_other": "{{count}} prontas",
+  "withErrors_one": "{{count}} com erros",
+  "withErrors_other": "{{count}} com erros",
+  "summary": "{{file}}: {{ready}}, {{errors}}",
+  "readyUnlisted_one": "{{count}} linha pronta, sem avisos.",
+  "readyUnlisted_other": "{{count}} linhas prontas, sem avisos.",
+  "ignoredColumns": "Colunas ignoradas: {{columns}}.",
+  "button": {
+    "clients_one": "Importar {{count}} cliente",
+    "clients_other": "Importar {{count}} clientes",
+    "credentials_one": "Importar {{count}} credencial",
+    "credentials_other": "Importar {{count}} credenciais"
+  },
+  "progress": {
+    "clients_one": "A importar {{done}} de {{count}} cliente…",
+    "clients_other": "A importar {{done}} de {{count}} clientes…",
+    "credentials_one": "A importar {{done}} de {{count}} credencial…",
+    "credentials_other": "A importar {{done}} de {{count}} credenciais…"
+  },
+  "created": {
+    "clients_one": "{{count}} cliente criado",
+    "clients_other": "{{count}} clientes criados",
+    "credentials_one": "{{count}} credencial criada",
+    "credentials_other": "{{count}} credenciais criadas"
+  },
+  "refused_one": "{{count}} linha recusada",
+  "refused_other": "{{count}} linhas recusadas",
+  "unconfirmed_one": "{{count}} linha por confirmar",
+  "unconfirmed_other": "{{count}} linhas por confirmar",
+  "notImported_one": "{{count}} linha não importada",
+  "notImported_other": "{{count}} linhas não importadas",
+  "status": {
+    "refused": "Recusada",
+    "unconfirmed": "Por confirmar",
+    "not_imported": "Não importada"
+  },
+  "createdRows": "Linhas criadas",
+  "notCreatedRows": "Linhas não criadas",
+  "browserError": "Não foi possível criar esta linha.",
+  "columns": "Colunas: {{columns}}.",
+  "retryHint": "Para tentar outra vez, corrige o ficheiro e volta a escolhê-lo. As linhas já criadas são recusadas por já existirem, por isso é seguro.",
+  "leave": "A importação ainda está a decorrer. Se saíres, as linhas por enviar não são importadas. Sair mesmo assim?",
+  "fileProblem": {
+    "not_xlsx": "Este ficheiro não é um Excel (.xlsx) válido.",
+    "sheet_missing": "Falta a folha «{{sheet}}». Usa o modelo.",
+    "column_missing": "Falta a coluna «{{header}}».",
+    "column_repeated": "A coluna «{{header}}» está repetida.",
+    "too_many_rows": "O ficheiro tem mais de {{max}} linhas preenchidas.",
+    "no_rows": "O ficheiro não tem linhas preenchidas.",
+    "too_large": "O ficheiro excede o limite de 5 MiB."
+  },
+  "failed": {
+    "template": "Não foi possível criar o modelo. Tenta outra vez; se continuar, recarrega a página.",
+    "file": "Não foi possível ler o ficheiro. Tenta outra vez; se continuar, recarrega a página."
+  },
+  "issue": {
+    "required": "obrigatório",
+    "invalid": "valor inválido",
+    "invalid_date": "data inválida (usa dd/mm/aaaa)",
+    "not_in_list": "não é um dos valores da lista",
+    "not_allowed": "tem de ficar vazio nesta linha",
+    "cell_error": "a célula tem um erro do Excel",
+    "duplicate_in_file": "repetido no ficheiro",
+    "already_exists": "já existe um registo com este valor",
+    "client_not_found": "cliente não encontrado",
+    "client_archived": "o cliente está arquivado",
+    "platform_not_found": "plataforma não encontrada",
+    "past_obligations": "vai gerar obrigações já passadas deste ano",
+    "password_was_number": "estava guardada como número; confirma os zeros à esquerda"
+  },
+  "warningSummary": {
+    "past_obligations": {
+      "rows_one": "{{count}} linha vai gerar obrigações já passadas deste ano. Para o evitar, preenche «Gerar obrigações desde».",
+      "rows_other": "{{count}} linhas vão gerar obrigações já passadas deste ano. Para o evitar, preenche «Gerar obrigações desde»."
+    },
+    "password_was_number": {
+      "rows_one": "{{count}} linha tem a palavra-passe guardada como número. Confirma os zeros à esquerda.",
+      "rows_other": "{{count}} linhas têm a palavra-passe guardada como número. Confirma os zeros à esquerda."
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Plus, Search, SearchX, Users } from 'lucide-react'
+import { Plus, Search, SearchX, Upload, Users } from 'lucide-react'
 import { CLIENT_KIND_VALUES } from '@ledger-hq/domain'
 import type { ClientKind } from '@ledger-hq/domain'
 import { ErrorMessage } from '../shell/ErrorMessage'
@@ -67,7 +67,7 @@ function ClientRow({ client }: { client: ClientResponse }) {
 }
 
 export function ClientListPage() {
-  const { t } = useTranslation(['clients', 'common', 'domain'])
+  const { t } = useTranslation(['clients', 'common', 'domain', 'imports'])
   const [filters, setFilters] = useState<ClientFilters>({})
 
   const clients = useQuery({
@@ -78,7 +78,20 @@ export function ClientListPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('clients:title')} actions={<CreateClientButton className="w-full sm:w-auto" />} />
+      <PageHeader
+        title={t('clients:title')}
+        actions={
+          <>
+            <Button asChild variant="secondary" className="w-full sm:w-auto">
+              <Link to="/clients/import">
+                <Upload aria-hidden="true" className="h-4 w-4" />
+                {t('imports:link')}
+              </Link>
+            </Button>
+            <CreateClientButton className="w-full sm:w-auto" />
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="w-full sm:w-auto sm:max-w-[360px] sm:flex-1">

@@ -37,6 +37,8 @@ export default defineConfig(({ isPreview }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+        // ExcelJS is larger than the rest of the app and only the import pages load it, online.
+        globIgnores: ['**/exceljs*.js'],
         navigateFallback: '/index.html',
         // Without this, Workbox's own NavigationRoute (registered ahead of
         // every rule below, and matching before them regardless of array

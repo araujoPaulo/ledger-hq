@@ -1,0 +1,94 @@
+{
+  "link": "Import",
+  "clients": {
+    "title": "Import clients",
+    "description": "Download the template, fill it in and choose the file. Importing only creates new clients."
+  },
+  "download": "Download template",
+  "choose": "Choose file",
+  "reading": "Reading the file…",
+  "row": "Row {{number}}",
+  "error": "Error",
+  "warning": "Warning",
+  "ready_one": "{{count}} ready",
+  "ready_other": "{{count}} ready",
+  "withErrors_one": "{{count}} with errors",
+  "withErrors_other": "{{count}} with errors",
+  "summary": "{{file}}: {{ready}}, {{errors}}",
+  "readyUnlisted_one": "{{count}} row ready, with no warnings.",
+  "readyUnlisted_other": "{{count}} rows ready, with no warnings.",
+  "ignoredColumns": "Ignored columns: {{columns}}.",
+  "button": {
+    "clients_one": "Import {{count}} client",
+    "clients_other": "Import {{count}} clients",
+    "credentials_one": "Import {{count}} credential",
+    "credentials_other": "Import {{count}} credentials"
+  },
+  "progress": {
+    "clients_one": "Importing {{done}} of {{count}} client…",
+    "clients_other": "Importing {{done}} of {{count}} clients…",
+    "credentials_one": "Importing {{done}} of {{count}} credential…",
+    "credentials_other": "Importing {{done}} of {{count}} credentials…"
+  },
+  "created": {
+    "clients_one": "{{count}} client created",
+    "clients_other": "{{count}} clients created",
+    "credentials_one": "{{count}} credential created",
+    "credentials_other": "{{count}} credentials created"
+  },
+  "refused_one": "{{count}} row refused",
+  "refused_other": "{{count}} rows refused",
+  "unconfirmed_one": "{{count}} row unconfirmed",
+  "unconfirmed_other": "{{count}} rows unconfirmed",
+  "notImported_one": "{{count}} row not imported",
+  "notImported_other": "{{count}} rows not imported",
+  "status": {
+    "refused": "Refused",
+    "unconfirmed": "Unconfirmed",
+    "not_imported": "Not imported"
+  },
+  "createdRows": "Created rows",
+  "notCreatedRows": "Rows not created",
+  "browserError": "This row could not be created.",
+  "columns": "Columns: {{columns}}.",
+  "retryHint": "To try again, correct the file and choose it again. Rows already created are refused as existing, so this is safe.",
+  "leave": "The import is still running. If you leave, the rows not yet sent will not be imported. Leave anyway?",
+  "fileProblem": {
+    "not_xlsx": "This file is not a valid Excel (.xlsx) file.",
+    "sheet_missing": "The “{{sheet}}” sheet is missing. Use the template.",
+    "column_missing": "The “{{header}}” column is missing.",
+    "column_repeated": "The “{{header}}” column is repeated.",
+    "too_many_rows": "The file has more than {{max}} filled rows.",
+    "no_rows": "The file has no filled rows.",
+    "too_large": "The file is over the 5 MiB limit."
+  },
+  "failed": {
+    "template": "The template could not be created. Try again; if it keeps failing, reload the page.",
+    "file": "The file could not be read. Try again; if it keeps failing, reload the page."
+  },
+  "issue": {
+    "required": "required",
+    "invalid": "invalid value",
+    "invalid_date": "invalid date (use dd/mm/yyyy)",
+    "not_in_list": "not one of the listed values",
+    "not_allowed": "must be empty on this row",
+    "cell_error": "the cell has an Excel error",
+    "duplicate_in_file": "repeated in the file",
+    "already_exists": "a record with this value already exists",
+    "client_not_found": "client not found",
+    "client_archived": "the client is archived",
+    "platform_not_found": "platform not found",
+    "past_obligations": "will generate obligations for past periods of this year",
+    "password_was_number": "was stored as a number; check the leading zeros"
+  },
+  "warningSummary": {
+    "past_obligations": {
+      "rows_one": "{{count}} row will generate obligations for periods of this year already over. To avoid it, fill in “Gerar obrigações desde”.",
+      "rows_other": "{{count}} rows will generate obligations for periods of this year already over. To avoid it, fill in “Gerar obrigações desde”."
+    },
+    "password_was_number": {
+      "rows_one": "{{count}} row has its password stored as a number. Check the leading zeros.",
+      "rows_other": "{{count}} rows have their passwords stored as numbers. Check the leading zeros."
+    }
+  }
+}

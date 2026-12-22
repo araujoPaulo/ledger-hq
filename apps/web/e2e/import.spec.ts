@@ -1,0 +1,106 @@
+import { Buffer } from 'node:buffer'
+import { expect, test, type Page } from '@playwright/test'
+import ExcelJS from 'exceljs'
+
+const MASTER_PASSWORD = 'a sufficiently long master password'
+
+/** Signs in, or sets up the account when this spec is the first to reach the install. */
+async function signIn(page: Page) {
+  await page.goto('/')
+  await page.getByLabel(/email/i).fill('paulo@example.com')
+  await page.getByLabel(/^palavra-passe mestra$/i).fill(MASTER_PASSWORD)
+  const confirmPasswordField = page.getByLabel(/confirma/i)
+  if (await confirmPasswordField.isVisible().catch(() => false)) {
+    await confirmPasswordField.fill(MASTER_PASSWORD)
+  }
+  await page.getByRole('button', { name: /criar|entrar/i }).click()
+  await expect(page.getByRole('navigation').getByRole('link', { name: /clientes/i })).toBeVisible()
+}
+
+/** Records every breach of the production content policy, which `vite preview` serves. */
+async function watchPolicy(page: Page) {
+  const violations: { blocked: string; source: string }[] = []
+  await page.exposeFunction('reportViolation', (blocked: string, source: string) => violations.push({ blocked, source }))
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const { reportViolation } = window as unknown as { reportViolation: (b: string, s: string) => void }
+      reportViolation(event.blockedURI, event.sourceFile)
+    })
+  })
+  return violations
+}
+
+/** The downloaded template with `rows` typed into its data sheet, matched by header. */
+async function fill(templatePath: string, rows: Record<string, string>[]) {
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.readFile(templatePath)
+  const sheet = workbook.getWorksheet('Clientes')!
+  const columns = new Map<string, number>()
+  sheet.getRow(1).eachCell((cell, column) => columns.set(String(cell.value).replace(' *', ''), column))
+  rows.forEach((row, index) => {
+    for (const [header, value] of Object.entries(row)) sheet.getCell(index + 2, columns.get(header)!).value = value
+  })
+  return {
+    name: 'modelo-clientes.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+  }
+}
+
+test('imports clients from the downloaded template', async ({ page }) => {
+  const violations = await watchPolicy(page)
+  await signIn(page)
+
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await page.getByRole('link', { name: /^importar$/i }).click()
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descarregar modelo' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('modelo-clientes.xlsx')
+
+  const individual = { Tipo: 'Pessoa singular', Contabilidade: 'Não organizada' }
+  const file = await fill(await download.path(), [
+    {
+      Tipo: 'Empresa',
+      Nome: 'Importada Um, Lda.',
+      NIF: '510123457',
+      Contabilidade: 'Organizada',
+      'Forma jurídica': 'Sociedade por quotas',
+      'Atividade aberta': 'Sim',
+      'Regime de IVA': 'Trimestral',
+      'Imposto sobre o rendimento': 'IRC',
+      'Tem empregados': 'Não',
+      'Faz retenções na fonte': 'Sim',
+      'IVA de caixa': 'Não',
+      Início: '01/03/2020',
+    },
+    { ...individual, Nome: 'Importada Dois', NIF: '256781230' },
+    { ...individual, Nome: 'Importada Errada', NIF: '123456780' },
+  ])
+
+  await page.getByLabel('Escolher ficheiro').setInputFiles(file)
+  await expect(page.getByRole('heading', { name: 'modelo-clientes.xlsx: 2 prontas, 1 com erros' })).toBeVisible()
+  await expect(page.getByText('NIF: valor inválido')).toBeVisible()
+  await page.getByRole('button', { name: 'Importar 2 clientes' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '2 clientes criados' })).toBeVisible()
+
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await expect(page.getByRole('link', { name: 'Importada Dois' })).toBeVisible()
+  await page.getByRole('link', { name: 'Importada Um, Lda.' }).click()
+  await expect(page.getByRole('heading', { name: 'Importada Um, Lda.' })).toBeVisible()
+  await expect(page.getByText('Trimestral')).toBeVisible()
+
+  // The same file again creates nothing.
+  await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
+  await page.getByRole('link', { name: /^importar$/i }).click()
+  await page.getByLabel('Escolher ficheiro').setInputFiles(file)
+  await expect(page.getByRole('heading', { name: 'modelo-clientes.xlsx: 0 prontas, 3 com erros' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Importar 0 clientes' })).toBeDisabled()
+
+  // zod probes once for `Function` support, catching the refusal. Anything else, including an eval
+  // from another script such as the ExcelJS chunk, is a breach.
+  const zodProbe = ({ blocked, source }: (typeof violations)[number]) =>
+    blocked === 'eval' && /\/assets\/index-[^/]+\.js$/.test(source)
+  expect(violations.filter((violation) => !zodProbe(violation))).toEqual([])
+  expect(violations.filter(zodProbe).length).toBeLessThanOrEqual(1)
+})
