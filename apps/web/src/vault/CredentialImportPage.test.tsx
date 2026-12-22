@@ -116,6 +116,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', fetchMock)
   // The router scrolls to the top; jsdom has no scrolling.
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  Element.prototype.scrollIntoView = vi.fn()
   vaultKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
   unlockVault(vaultKey)
 })
@@ -287,6 +288,7 @@ describe('CredentialImportPage', () => {
     expect(items()[0]).toMatch(/Linha 4.*507555589.*Não importada/)
     expect(posts()).toHaveLength(2)
     expect(await lockedHeading()).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /^2 credenciais criadas .*apaga-o e apaga também/ })).toHaveFocus()
 
     // Unlocking again neither resumes the import nor hides its result.
     act(() => unlockVault(vaultKey))
@@ -343,8 +345,9 @@ describe('CredentialImportPage', () => {
 
     await userEvent.click(importButton())
 
-    await screen.findByText('1 credencial criada')
-    expect(notice()).toBeInTheDocument()
+    const result = await screen.findByRole('group', { name: /^1 credencial criada .*apaga-o e apaga também/ })
+    expect(result).toHaveFocus()
+    expect(result).toContainElement(notice())
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['credentials'] })
     await waitFor(async () =>
       expect(await listCachedCredentials('ana')).toContainEqual(expect.objectContaining({ label: 'Offline' })),

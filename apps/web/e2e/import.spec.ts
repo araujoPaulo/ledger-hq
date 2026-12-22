@@ -83,7 +83,7 @@ test('imports clients from the downloaded template', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'preenchido.xlsx: 2 prontas, 1 com erros' })).toBeVisible()
   await expect(page.getByText('NIF: valor inválido')).toBeVisible()
   await page.getByRole('button', { name: 'Importar 2 clientes' }).click()
-  await expect(page.getByRole('status').filter({ hasText: '2 clientes criados · 1 linha com erros' })).toBeVisible()
+  await expect(page.getByRole('group', { name: '2 clientes criados · 1 linha com erros' })).toBeFocused()
   const refused = page.getByRole('listitem').filter({ hasText: 'Importada Errada' })
   await expect(refused.getByText('NIF: valor inválido')).toBeVisible()
 
@@ -142,7 +142,7 @@ test('imports credentials without sending them in plain text', async ({ page }) 
   await page.getByLabel('Escolher ficheiro').setInputFiles(file)
   await expect(page.getByRole('heading', { name: 'preenchido.xlsx: 1 pronta, 0 com erros' })).toBeVisible()
   await page.getByRole('button', { name: 'Importar 1 credencial' }).click()
-  await expect(page.getByRole('status').filter({ hasText: '1 credencial criada' })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^1 credencial criada/ })).toBeFocused()
   await expect(page.getByText(/apaga-o e apaga também todas as cópias/)).toBeVisible()
 
   await page.getByRole('navigation').getByRole('link', { name: /clientes/i }).click()
@@ -163,4 +163,53 @@ test('imports credentials without sending them in plain text', async ({ page }) 
     expect(decodeURIComponent(url)).not.toContain(password)
     expect(body).not.toContain(password)
   }
+})
+
+test('brings the result into view on a phone, below a long list of errors', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const nav = (name: RegExp) => page.getByRole('navigation').getByRole('link', { name })
+  /** Fills in the page's own template and imports it; the import button is below the list of rows with errors. */
+  async function importRows(sheetName: string, rows: Record<string, string>[], button: string) {
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Descarregar modelo' }).click()
+    await page.getByLabel('Escolher ficheiro').setInputFiles(await fill(await (await downloading).path(), sheetName, rows))
+    await page.getByRole('button', { name: button }).click()
+  }
+  await signIn(page)
+
+  await nav(/clientes/i).click()
+  await page.getByRole('link', { name: /^importar$/i }).click()
+  const individual = { Tipo: 'Pessoa singular', Contabilidade: 'Não organizada' }
+  await importRows(
+    'Clientes',
+    [
+      { ...individual, Nome: 'Importada No Telemóvel', NIF: '298765438' },
+      ...Array.from({ length: 25 }, (_, index) => ({ ...individual, Nome: `Errada ${index}`, NIF: '123456780' })),
+    ],
+    'Importar 1 cliente',
+  )
+  const clientsSummary = '1 cliente criado · 25 linhas com erros'
+  await expect(page.getByRole('group', { name: clientsSummary })).toBeFocused()
+  await expect(page.getByText(clientsSummary)).toBeInViewport({ ratio: 1 })
+
+  await nav(/cofre/i).click()
+  await page.getByRole('button', { name: /nova plataforma/i }).click()
+  const platformDialog = page.getByRole('dialog', { name: /nova plataforma/i })
+  await platformDialog.getByLabel(/^nome$/i).fill('Plataforma No Telemóvel')
+  await platformDialog.getByRole('button', { name: /^criar$/i }).click()
+  await expect(platformDialog).toBeHidden()
+  await page.getByRole('link', { name: /^importar$/i }).click()
+  await openVault(page, MASTER_PASSWORD)
+  const credential = { Plataforma: 'Plataforma No Telemóvel', Senha: 'senha-inventada' }
+  await importRows(
+    'Credenciais',
+    [
+      { ...credential, 'NIF do cliente': '298765438' },
+      ...Array.from({ length: 25 }, () => ({ ...credential, 'NIF do cliente': '123456780' })),
+    ],
+    'Importar 1 credencial',
+  )
+  await expect(page.getByRole('group', { name: /^1 credencial criada · 25 linhas com erros/ })).toBeFocused()
+  await expect(page.getByText(/apaga-o e apaga também todas as cópias/)).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText('1 credencial criada · 25 linhas com erros')).toBeInViewport({ ratio: 1 })
 })

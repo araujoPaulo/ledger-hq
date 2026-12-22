@@ -1,8 +1,10 @@
 // What an import did with each row, and how the issues of a row are worded.
+import { useEffect, useId, useRef } from 'react'
+import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ERROR_CODES, type ErrorCode } from '@ledger-hq/domain'
 import { translateErrorCode } from '../shell/ErrorMessage'
-import { Badge, Card } from '../ui'
+import { Badge, Callout, Card } from '../ui'
 import type { IssueCode, RowIssue } from './rows'
 import type { RowOutcome } from './runImport'
 
@@ -31,23 +33,45 @@ export function RowIssues({ issues }: { issues: RowIssue[] }) {
   ))
 }
 
-/** What happened to each row. Rendered by the page, so that it outlives the panel. */
-export function ImportResult({ outcomes, itemLabel }: { outcomes: ImportOutcome[] | null; itemLabel: ItemLabel }) {
+export type ImportResultProps = {
+  /** `null` until an import ends, and again once another file is chosen. */
+  outcomes: ImportOutcome[] | null
+  itemLabel: ItemLabel
+  /** What the user must do next. Shown first, because the list of rows can be long. */
+  notice?: string | undefined
+}
+
+/**
+ * What happened to each row. Rendered by the page, so that it outlives the panel.
+ *
+ * As outcomes arrive it takes the focus and the screen: the import button may be far below. Its name is the summary
+ * and the notice, so a screen reader reads both out once; a live region would repeat them.
+ */
+export function ImportResult({ outcomes, itemLabel, notice }: ImportResultProps) {
   const { t } = useTranslation('imports')
   const { t: tError } = useTranslation('errors')
-  const created = outcomes?.filter((outcome) => outcome.status === 'created') ?? []
-  const notCreated = outcomes?.filter((outcome) => outcome.status !== 'created') ?? []
+  const id = useId()
+  const resultRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (outcomes === null) return
+    resultRef.current?.scrollIntoView({ block: 'start' })
+    resultRef.current?.focus({ preventScroll: true })
+  }, [outcomes])
+
+  if (outcomes === null) return null
+
+  const created = outcomes.filter((outcome) => outcome.status === 'created')
+  const notCreated = outcomes.filter((outcome) => outcome.status !== 'created')
   const count = (status: ImportOutcome['status']) => notCreated.filter((outcome) => outcome.status === status).length
 
-  const summary = outcomes
-    ? [
-        t(`created.${itemLabel}`, { count: created.length }),
-        ...(count('refused') ? [t('refused', { count: count('refused') })] : []),
-        ...(count('invalid') ? [t('invalid', { count: count('invalid') })] : []),
-        ...(count('unconfirmed') ? [t('unconfirmed', { count: count('unconfirmed') })] : []),
-        ...(count('not_imported') ? [t('notImported', { count: count('not_imported') })] : []),
-      ].join(' · ')
-    : ''
+  const summary = [
+    t(`created.${itemLabel}`, { count: created.length }),
+    ...(count('refused') ? [t('refused', { count: count('refused') })] : []),
+    ...(count('invalid') ? [t('invalid', { count: count('invalid') })] : []),
+    ...(count('unconfirmed') ? [t('unconfirmed', { count: count('unconfirmed') })] : []),
+    ...(count('not_imported') ? [t('notImported', { count: count('not_imported') })] : []),
+  ].join(' · ')
 
   /** `undefined` for a row that was simply never sent. */
   function reason({ status, error }: ImportOutcome) {
@@ -68,8 +92,19 @@ export function ImportResult({ outcomes, itemLabel }: { outcomes: ImportOutcome[
   )
 
   return (
-    <div className={outcomes ? 'flex flex-col gap-4' : 'sr-only'}>
-      <p role="status" className="text-lg font-semibold">
+    <div
+      ref={resultRef}
+      role="group"
+      aria-labelledby={notice === undefined ? `${id}-summary` : `${id}-summary ${id}-notice`}
+      tabIndex={-1}
+      className="flex scroll-mt-4 flex-col gap-4 outline-none"
+    >
+      {notice !== undefined && (
+        <Callout tone="warning" icon={TriangleAlert}>
+          <span id={`${id}-notice`}>{notice}</span>
+        </Callout>
+      )}
+      <p id={`${id}-summary`} className="text-lg font-semibold">
         {summary}
       </p>
 

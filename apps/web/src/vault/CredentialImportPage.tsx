@@ -4,14 +4,14 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Globe, TriangleAlert } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { encryptCredentialItem, toBase64 } from '@ledger-hq/crypto'
 import { listClients } from '../clients/api'
 import { ImportPanel } from '../import/ImportPanel'
 import { ImportResult, type ImportOutcome } from '../import/ImportResult'
 import type { SheetRow } from '../import/sheet'
 import { ErrorMessage } from '../shell/ErrorMessage'
-import { Button, Callout, Card, EmptyState, PageHeader, Skeleton } from '../ui'
+import { Button, Card, EmptyState, PageHeader, Skeleton } from '../ui'
 import { createCredential, listPlatforms, syncCredentials } from './api'
 import {
   buildCredentialTemplate,
@@ -56,13 +56,7 @@ export function CredentialImportPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t('credentials.title')} description={t('credentials.description')} />
 
-      {/* Before the result, whose list of rows can be long. */}
-      {outcomes !== null && (
-        <Callout tone="warning" icon={TriangleAlert} role="status">
-          {t('credentials.deleteFile')}
-        </Callout>
-      )}
-      <ImportResult outcomes={outcomes} itemLabel="credentials" />
+      <ImportResult outcomes={outcomes} itemLabel="credentials" notice={t('credentials.deleteFile')} />
 
       {/* The gate's own heading is an h3. */}
       <h2 className="sr-only">{t('credentials.file')}</h2>

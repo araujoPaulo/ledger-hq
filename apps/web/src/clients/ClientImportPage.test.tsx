@@ -105,6 +105,7 @@ beforeEach(() => {
   importClient.mockResolvedValue({})
   // The router scrolls to the top on navigation; jsdom has no scrolling.
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  Element.prototype.scrollIntoView = vi.fn()
 })
 afterEach(() => {
   history.destroy()
@@ -145,10 +146,9 @@ describe('ClientImportPage', () => {
 
     await userEvent.click(importButton())
 
-    expect(await screen.findByText('1 cliente criado · 1 linha recusada · 1 linha com erros')).toHaveAttribute(
-      'role',
-      'status',
-    )
+    expect(
+      await screen.findByRole('group', { name: '1 cliente criado · 1 linha recusada · 1 linha com erros' }),
+    ).toHaveFocus()
     expect(importClient.mock.calls.map(([input]) => input.client.taxId)).toEqual(['256781230', '501442600'])
     // Not created, in file order: the row the preview refused, then the one the server refused.
     expect(items()[0]).toMatch(/Linha 3.*Zé Errado.*Com erros.*NIF: valor inválido/)
