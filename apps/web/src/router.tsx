@@ -3,10 +3,12 @@ import { AppLayout } from './shell/AppLayout'
 import { RequireSession } from './auth/RequireSession'
 import { ClientListPage } from './clients/ClientListPage'
 import { ClientFormPage } from './clients/ClientFormPage'
+import { ClientImportPage } from './clients/ClientImportPage'
 import { ClientDetailPage } from './clients/ClientDetailPage'
 import { ClientEditPage } from './clients/ClientEditPage'
 import { VaultSetupPage } from './vault/VaultSetupPage'
 import { PlatformsPage } from './vault/PlatformsPage'
+import { CredentialImportPage } from './vault/CredentialImportPage'
 import { HomePage } from './HomePage'
 import { validateClientSearch } from './clients/clientTabs'
 import { SearchResultsPage } from './search/SearchResultsPage'
@@ -40,6 +42,12 @@ const clientNewRoute = createRoute({
   component: ClientFormPage,
 })
 
+const clientImportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/clients/import',
+  component: ClientImportPage,
+})
+
 const clientDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/clients/$clientId',
@@ -67,6 +75,12 @@ const platformsRoute = createRoute({
   component: PlatformsPage,
 })
 
+const credentialImportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/vault/import',
+  component: CredentialImportPage,
+})
+
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/search',
@@ -87,10 +101,12 @@ export const router = createRouter({
     indexRoute,
     clientsRoute,
     clientNewRoute,
+    clientImportRoute,
     clientDetailRoute,
     clientEditRoute,
     vaultSetupRoute,
     platformsRoute,
+    credentialImportRoute,
     searchRoute,
     reportingRoute,
   ]),

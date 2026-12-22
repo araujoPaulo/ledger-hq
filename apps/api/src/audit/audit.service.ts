@@ -16,7 +16,7 @@ export type AuditInput = {
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(input: AuditInput): Promise<void> {
-    await this.prisma.auditEvent.create({ data: { id: uuidv7(), ...input } })
+  async record(input: AuditInput, db: Prisma.TransactionClient = this.prisma): Promise<void> {
+    await db.auditEvent.create({ data: { id: uuidv7(), ...input } })
   }
 }

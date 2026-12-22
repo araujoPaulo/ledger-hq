@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js'
 import { CsrfGuard } from './auth/csrf.guard.js'
 import { ClientsModule } from './clients/clients.module.js'
 import { AuditModule } from './audit/audit.module.js'
+import { ClientImportModule } from './client-import/client-import.module.js'
 import { FiscalProfilesModule } from './fiscal-profiles/fiscal-profiles.module.js'
 import { EmploymentsModule } from './employments/employments.module.js'
 import { VaultModule } from './vault/vault.module.js'
@@ -25,6 +26,7 @@ import { ReportingModule } from './reporting/reporting.module.js'
     HealthModule,
     AuthModule,
     ClientsModule,
+    ClientImportModule,
     AuditModule,
     FiscalProfilesModule,
     EmploymentsModule,

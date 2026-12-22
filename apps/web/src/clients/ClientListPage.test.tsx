@@ -181,6 +181,13 @@ describe('ClientListPage', () => {
     expect(screen.queryByText(/ainda não há clientes/i)).not.toBeInTheDocument()
   })
 
+  it('links to the import page', async () => {
+    listClients.mockResolvedValue([company])
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: 'Importar' })).toHaveAttribute('href', '/clients/import')
+  })
+
   it('passes the search term to the query', async () => {
     listClients.mockResolvedValue([])
     renderPage()

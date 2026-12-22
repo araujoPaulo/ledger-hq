@@ -29,6 +29,10 @@ scopes, and every sub-phase of the decomposition in
 [the Phase 4a design](docs/superpowers/specs/2026-09-28-phase-4a-client-credit-design.md)
 (section 2).
 
+Clients, with their fiscal profiles, and credentials can also be **imported
+from Excel**, starting from a template the app generates. Passwords are
+encrypted in the browser, before anything is sent.
+
 ## Requirements
 
 - **Node.js 24** (Active LTS). The exact version is pinned in

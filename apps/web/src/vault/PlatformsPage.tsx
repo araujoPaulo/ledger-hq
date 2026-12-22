@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Globe, Lock, LockOpen, Plus, ShieldAlert } from 'lucide-react'
+import { Globe, Lock, LockOpen, Plus, ShieldAlert, Upload } from 'lucide-react'
 import { ErrorMessage } from '../shell/ErrorMessage'
 import { useSession } from '../auth/session'
 import { Badge, Button, Callout, Card, DataList, Dialog, EmptyState, PageHeader } from '../ui'
@@ -53,7 +53,7 @@ function VaultStatusPill() {
 }
 
 export function PlatformsPage() {
-  const { t } = useTranslation(['vault', 'domain', 'common'])
+  const { t } = useTranslation(['vault', 'domain', 'common', 'imports'])
   const [creating, setCreating] = useState(false)
   const headingId = useId()
 
@@ -87,6 +87,12 @@ export function PlatformsPage() {
           actions={
             <>
               <VaultStatusPill />
+              <Button asChild variant="secondary">
+                <Link to="/vault/import">
+                  <Upload aria-hidden="true" className="h-4 w-4" />
+                  {t('imports:link')}
+                </Link>
+              </Button>
               <Dialog.Trigger asChild>
                 <Button variant="primary">
                   <Plus aria-hidden="true" className="h-4 w-4" />

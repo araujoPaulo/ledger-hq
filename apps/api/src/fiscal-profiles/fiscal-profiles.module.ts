@@ -13,5 +13,6 @@ import { ActivityDocumentsService } from './activity-documents.service.js'
   imports: [AuthModule, AuditModule, ClientsModule, FilesModule],
   controllers: [FiscalProfilesController, ActivityDocumentsController],
   providers: [FiscalProfilesService, ActivityDocumentsService, PrismaService],
+  exports: [FiscalProfilesService],
 })
 export class FiscalProfilesModule {}

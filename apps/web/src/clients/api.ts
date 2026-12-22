@@ -1,4 +1,4 @@
-import type { ClientKind, CreateClientInput, FiscalProfileInput, UpdateClientInput } from '@ledger-hq/domain'
+import type { ClientKind, CreateClientInput, FiscalProfileInput, ImportClientInput, UpdateClientInput } from '@ledger-hq/domain'
 import { apiFetch } from '../api/client'
 
 export type ClientResponse = {
@@ -49,6 +49,9 @@ export async function getClient(id: string): Promise<ClientResponse> {
 
 export const createClient = (input: CreateClientInput) =>
   apiFetch<ClientResponse>('/clients', { method: 'POST', body: input })
+
+export const importClient = (input: ImportClientInput) =>
+  apiFetch<ClientResponse>('/clients/import', { method: 'POST', body: input })
 
 export const updateClient = (id: string, input: UpdateClientInput) =>
   apiFetch<ClientResponse>(`/clients/${id}`, { method: 'PATCH', body: input })

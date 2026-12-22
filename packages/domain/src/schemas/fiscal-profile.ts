@@ -24,6 +24,16 @@ export const fiscalProfileInputSchema = z
 
 export type FiscalProfileInput = z.infer<typeof fiscalProfileInputSchema>
 
+/** Maps each consistency rule to the field a form should highlight. */
+export const FISCAL_PROFILE_FIELD_FOR_CODE: Record<string, keyof FiscalProfileInput> = {
+  'fiscal_profile.open_activity_required_for_company': 'hasOpenActivity',
+  'fiscal_profile.vat_regime_requires_open_activity': 'vatRegime',
+  'fiscal_profile.income_tax_incompatible_with_kind': 'incomeTax',
+  'fiscal_profile.employees_flag_not_allowed_for_individual': 'hasEmployees',
+  'fiscal_profile.obligations_from_before_start': 'obligationsFrom',
+  'fiscal_profile.obligations_from_in_future': 'obligationsFrom',
+}
+
 /**
  * Rules that depend on the client's kind or on today's date, neither of
  * which the payload carries. `today` is an ISO date (`YYYY-MM-DD`), passed
