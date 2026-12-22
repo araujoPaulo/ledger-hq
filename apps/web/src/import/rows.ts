@@ -15,7 +15,7 @@ export type IssueCode =
   | 'client_archived'
   | 'platform_not_found'
   | 'past_obligations'
-  | 'password_was_number'
+  | 'value_was_number'
   | ErrorCode
 export type RowIssue = { header: string; code: IssueCode }
 export type ImportRow<T> = {

@@ -96,16 +96,16 @@
     "client_archived": "o cliente está arquivado",
     "platform_not_found": "plataforma não encontrada",
     "past_obligations": "vai gerar obrigações já passadas deste ano",
-    "password_was_number": "estava guardada como número; confirma a palavra-passe toda"
+    "value_was_number": "estava guardado como número e o Excel pode tê-lo alterado; confirma o valor todo"
   },
   "warningSummary": {
     "past_obligations": {
       "rows_one": "{{count}} linha vai gerar obrigações já passadas deste ano. Para o evitar, preenche «Gerar obrigações desde».",
       "rows_other": "{{count}} linhas vão gerar obrigações já passadas deste ano. Para o evitar, preenche «Gerar obrigações desde»."
     },
-    "password_was_number": {
-      "rows_one": "{{count}} linha tem a palavra-passe guardada como número, e o Excel pode tê-la alterado. Confirma a palavra-passe por inteiro, não só os zeros à esquerda.",
-      "rows_other": "{{count}} linhas têm a palavra-passe guardada como número, e o Excel pode tê-las alterado. Confirma cada palavra-passe por inteiro, não só os zeros à esquerda."
+    "value_was_number": {
+      "rows_one": "{{count}} linha tem valores guardados como número, e o Excel pode tê-los alterado. Confirma cada valor por inteiro, não só os zeros à esquerda.",
+      "rows_other": "{{count}} linhas têm valores guardados como número, e o Excel pode tê-los alterado. Confirma cada valor por inteiro, não só os zeros à esquerda."
     }
   }
 }

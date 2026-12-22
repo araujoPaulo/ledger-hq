@@ -194,13 +194,14 @@ describe('CredentialImportPage', () => {
       { ...ana, ...secrets },
       { ...rui, ...secrets },
       { ...unknown, ...secrets },
-      { ...eva, ...secrets, Senha: 1234567 },
+      { ...eva, ...secrets, Senha: 1234567, Utilizador: 507555589 },
     ])
 
     const shown = () => document.documentElement.outerHTML
     expect(items()[0]).toMatch(/Linha 4.*123456789 · Portal Inventado.*NIF do cliente: cliente não encontrado/)
-    expect(items()[1]).toMatch(/Linha 5.*507555589.*Senha: estava guardada como número; confirma a palavra-passe toda/)
-    expect(screen.getByText(/Confirma a palavra-passe por inteiro/)).toBeInTheDocument()
+    expect(items()[1]).toMatch(/Linha 5.*507555589.*Senha: estava guardado como número.*confirma o valor todo.*Utilizador: estava guardado/)
+    // Rows are counted, not cells.
+    expect(screen.getByText(/^1 linha tem valores guardados como número.*Confirma cada valor por inteiro/)).toBeInTheDocument()
     for (const secret of [PASSWORD, TOTP_SECRET, '1234567,', '>1234567<']) expect(shown()).not.toContain(secret)
 
     await userEvent.click(importButton())

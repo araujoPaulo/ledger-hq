@@ -96,16 +96,16 @@
     "client_archived": "the client is archived",
     "platform_not_found": "platform not found",
     "past_obligations": "will generate obligations for past periods of this year",
-    "password_was_number": "was stored as a number; check the whole password"
+    "value_was_number": "was stored as a number, which Excel may have altered; check the whole value"
   },
   "warningSummary": {
     "past_obligations": {
       "rows_one": "{{count}} row will generate obligations for periods of this year already over. To avoid it, fill in “Gerar obrigações desde”.",
       "rows_other": "{{count}} rows will generate obligations for periods of this year already over. To avoid it, fill in “Gerar obrigações desde”."
     },
-    "password_was_number": {
-      "rows_one": "{{count}} row has its password stored as a number, which Excel may have altered. Check the whole password, not only the leading zeros.",
-      "rows_other": "{{count}} rows have their passwords stored as numbers, which Excel may have altered. Check each whole password, not only the leading zeros."
+    "value_was_number": {
+      "rows_one": "{{count}} row has values stored as numbers, which Excel may have altered. Check each whole value, not only the leading zeros.",
+      "rows_other": "{{count}} rows have values stored as numbers, which Excel may have altered. Check each whole value, not only the leading zeros."
     }
   }
 }

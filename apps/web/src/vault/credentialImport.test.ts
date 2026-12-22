@@ -133,11 +133,19 @@ describe('parseCredentialRows', () => {
     }
   })
 
-  it('warns about a password stored as a number, and keeps its digits', () => {
-    const row = parse({ ...ROW, password: number(123400) })
-    expect(row.input?.item.password).toBe('123400')
-    expect(row.warnings).toEqual([{ header: 'Senha', code: 'password_was_number' }])
+  it('warns about a password, username or TOTP secret stored as a number, and keeps its digits', () => {
+    const row = parse({ ...ROW, password: number(123400), username: number(509012345), totpSecret: number(234567) })
+    expect(row.input?.item).toEqual({ password: '123400', username: '509012345', totpSecret: '234567' })
+    expect(row.warnings).toEqual(
+      ['Senha', 'Utilizador', 'Segredo TOTP'].map((header) => ({ header, code: 'value_was_number' })),
+    )
     expect(row.issues).toEqual([])
+  })
+
+  it('takes a label stored as a number without a warning', () => {
+    const row = parse({ ...ROW, label: number(12.5) })
+    expect(row.input?.label).toBe('12.5')
+    expect([row.issues, row.warnings]).toEqual([[], []])
   })
 
   it('accepts a number of up to 15 digits', () => {
@@ -148,20 +156,23 @@ describe('parseCredentialRows', () => {
 
   it('refuses a number that has certainly lost what was typed', () => {
     for (const value of [1e21, 0.0000001, 12.5, -5, 1e15]) {
-      const row = parse({ ...ROW, password: number(value) })
-      expect(row.issues, String(value)).toEqual([{ header: 'Senha', code: 'invalid' }])
+      const row = parse({ ...ROW, password: number(value), username: number(value), totpSecret: number(value) })
+      expect(row.issues, String(value)).toEqual(
+        ['Senha', 'Utilizador', 'Segredo TOTP'].map((header) => ({ header, code: 'invalid' })),
+      )
       expect(row.warnings, String(value)).toEqual([])
       expect(row.input).toBeNull()
     }
   })
 
-  it('refuses a password stored as a boolean, which reads as text in the other columns', () => {
+  it('refuses a password, username or TOTP secret stored as a boolean, which reads as text in Etiqueta', () => {
     const boolean: Cell = { kind: 'boolean', value: true }
-    const refused = parse({ ...ROW, password: boolean })
-    expect(refused.issues).toEqual([{ header: 'Senha', code: 'invalid' }])
+    const refused = parse({ ...ROW, password: boolean, username: boolean, totpSecret: boolean })
+    expect(refused.issues).toEqual(
+      ['Senha', 'Utilizador', 'Segredo TOTP'].map((header) => ({ header, code: 'invalid' })),
+    )
     expect(refused.input).toBeNull()
-    const row = parse({ ...ROW, label: boolean, username: boolean, totpSecret: boolean })
-    expect(row.input).toMatchObject({ label: 'true', item: { username: 'true', totpSecret: 'true' } })
+    expect(parse({ ...ROW, label: boolean }).input?.label).toBe('true')
   })
 
   it('refuses a password stored as a date', () => {

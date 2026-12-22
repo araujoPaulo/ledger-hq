@@ -78,6 +78,9 @@ export function parseCredentialRows(
   })
 }
 
+/** What the user needs back exactly as typed. Etiqueta is only a name, so a number or boolean there is read as text. */
+const EXACT_COLUMNS = ['password', 'username', 'totpSecret'] as const
+
 /** Excel holds 15 digits: only a whole number within them can still be the digits that were typed. */
 const keepsDigits = (value: number) => Number.isInteger(value) && value >= 0 && value < 1e15
 
@@ -106,8 +109,13 @@ function parseRow(
   for (const key of ['password', 'label', 'username', 'totpSecret'] as const) {
     if (cells[key]?.kind === 'date') report(key, 'invalid')
   }
-  const cell = cells.password
-  if (cell?.kind === 'boolean' || (cell?.kind === 'number' && !keepsDigits(cell.value))) report('password', 'invalid')
+  /** Accepted, with a warning: leading zeros, for one, may be gone. */
+  const numbers = new Set<CredentialColumn>()
+  for (const key of EXACT_COLUMNS) {
+    const cell = cells[key]
+    if (cell?.kind === 'number' && keepsDigits(cell.value)) numbers.add(key)
+    else if (cell?.kind === 'number' || cell?.kind === 'boolean') report(key, 'invalid')
+  }
 
   const taxId = identifierText(cells.taxId)
   const client = known.clients.find((candidate) => candidate.taxId === taxId)
@@ -121,7 +129,8 @@ function parseRow(
   else if (!platform) report('platform', 'platform_not_found')
 
   // Never trimmed: spaces, even nothing but spaces, are part of a password.
-  const digits = cell?.kind === 'number' && keepsDigits(cell.value) ? String(cell.value) : undefined
+  const cell = cells.password
+  const digits = cell?.kind === 'number' && numbers.has('password') ? String(cell.value) : undefined
   const password = cell?.kind === 'text' ? cell.text : digits
   // A cell refused above already has its issue, which stands.
   if (password === undefined) report('password', 'required')
@@ -160,6 +169,8 @@ function parseRow(
         ? { clientId: client.id, platformId: platform.id, label: label.data, item: item.data }
         : null,
     issues,
-    warnings: digits === undefined ? [] : [{ header: 'Senha', code: 'password_was_number' }],
+    warnings: columns
+      .filter(({ key }) => numbers.has(key))
+      .map(({ header }) => ({ header, code: 'value_was_number' })),
   }
 }

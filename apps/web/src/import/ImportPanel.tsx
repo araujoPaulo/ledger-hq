@@ -238,9 +238,10 @@ function Preview<T>({
   const warned = rows.filter((row) => row.issues.length === 0 && row.warnings.length > 0)
   const valid = rows.length - withErrors.length
   const unlisted = valid - warned.length
-  const warningCounts = new Map<'past_obligations' | 'password_was_number', number>()
-  for (const { code } of warned.flatMap((row) => row.warnings)) {
-    if (code === 'past_obligations' || code === 'password_was_number') {
+  const warningCounts = new Map<'past_obligations' | 'value_was_number', number>()
+  // Counts rows, not warnings: one row can have the same warning in several columns.
+  for (const code of warned.flatMap((row) => [...new Set(row.warnings.map((warning) => warning.code))])) {
+    if (code === 'past_obligations' || code === 'value_was_number') {
       warningCounts.set(code, (warningCounts.get(code) ?? 0) + 1)
     }
   }
