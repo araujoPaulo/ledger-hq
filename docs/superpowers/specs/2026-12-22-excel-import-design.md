@@ -87,6 +87,14 @@ Field and consistency rules are the ones the app already has:
 `createClientSchema`, `fiscalProfileInputSchema` and
 `checkFiscalProfileConsistency`. The import adds none of its own to them.
 
+**Obligations for past periods.** Every night the app generates the whole current
+year's obligations for each client with a profile, including periods already
+over, from the later of "Início" and "Gerar obrigações desde". A row that starts
+before today and leaves the second empty can therefore produce overdue
+obligations. The header note and the instructions explain this, and the preview
+shows a warning with the number of rows affected. It does not block the import.
+(Proposed; the user has yet to confirm.)
+
 **Existing NIF.** The row is an error, including when that client is archived.
 When a NIF repeats within the file, the first valid row is imported and the
 later ones are errors.
@@ -99,7 +107,7 @@ Sheet **Credenciais**, one credential per row, headers in row 1.
 |---|---|---|
 | NIF do cliente | yes | an existing client that is not archived |
 | Plataforma | yes | the name of an existing platform, ignoring case and surrounding spaces |
-| Senha | yes | kept exactly as written, never trimmed |
+| Senha | yes, on every platform | kept exactly as written, never trimmed |
 | Etiqueta | no | empty means the platform's name |
 | Utilizador | no | |
 | Segredo TOTP | no | |
@@ -203,11 +211,16 @@ POST /api/v1/clients/import    { client, fiscalProfile: {...} | null }    201: t
 - Validates with the existing schemas and consistency rules, then creates the
   client, the profile and the profile's usual `fiscal_profile.created` audit
   event in one transaction. All of them exist, or none.
-- An existing NIF returns `clients.tax_id_taken` (409), as today, including when
-  two requests race.
+- An existing NIF returns `clients.tax_id_taken` (409), including when two
+  requests race. Today only the check made before the write does that: the
+  conflict helper in `clients.service.ts` relies on `error.meta.target`, which
+  the database adapter in use does not fill in, so a race returns a 500. The
+  helper is fixed as part of this work, with a test against a real database.
 - Issue paths start with `client.` or `fiscalProfile.`, so the page can name the
   column.
-- `POST /clients` and the fiscal profile routes do not change. Nothing changes in
+- Creating and editing a client gain the same race fix. Otherwise `POST
+  /clients`, `PATCH /clients/:id` and the fiscal profile routes do not change.
+  Nothing changes in
   the database schema or in the credential routes.
 
 The archived-client rule for credentials is checked in the browser; today's
@@ -227,7 +240,7 @@ choose another library and do not loosen the policy.
 - Reader and row rules, as pure functions: every rule in sections 4, 5 and 7.
 - Each generated template, filled in and read back, gives the same values.
 - API integration: client with and without profile, invalid profile leaves no
-  client, existing and archived NIF, audit event recorded.
+  client, existing and archived NIF, two requests racing on one NIF, audit event recorded.
 - Pages: mixed valid and invalid rows, connection lost midway, vault locking
   midway.
 - A test that the requests made by a credentials import contain neither the
