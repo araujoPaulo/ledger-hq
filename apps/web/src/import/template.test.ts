@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 import { MAX_IMPORT_ROWS, readSheet, type SheetSpec } from './sheet'
 import { buildTemplate, downloadBlob } from './template'
 
@@ -116,6 +117,17 @@ describe('buildTemplate', () => {
     expect(data.getCell('D1').dataValidation).toBeUndefined()
     expect(data.getCell(`D${MAX_IMPORT_ROWS + 2}`).dataValidation).toBeUndefined()
     expect(data.getCell('A2').dataValidation).toBeUndefined()
+  })
+
+  // Read from the file itself: loading it with ExcelJS splits ranges into cells, which hides overlaps.
+  it('writes one validation per drop-down column, so that no two ranges overlap', async () => {
+    const column = (key: 'a' | 'b' | 'c', options: string[]) =>
+      ({ key, header: key, requirement: 'optional', format: 'text', options, note: 'x' }) as const
+    const three = { sheetName: 'Dados', columns: [column('a', ['1']), column('b', []), column('c', ['1'])] }
+    const zip = await JSZip.loadAsync(await (await buildTemplate(three, [], [])).arrayBuffer())
+    const xml = await zip.file('xl/worksheets/sheet1.xml')?.async('string')
+    const ranges = [...(xml ?? '').matchAll(/<dataValidation [^>]*sqref="([^"]*)"/g)].map((match) => match[1])
+    expect(ranges).toEqual(['A2:A1001', 'C2:C1001'])
   })
 
   it('gives each drop-down column its own list', async () => {

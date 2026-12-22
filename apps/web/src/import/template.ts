@@ -52,6 +52,17 @@ export async function buildTemplate<K extends string>(
   })
 }
 
+/**
+ * One rule for the whole range. Set cell by cell, ExcelJS 4.4.0 merges the cells back in string order (B10 before B2)
+ * and writes overlapping ranges, which Excel does not allow. The method is missing from its typings.
+ */
+function addValidation(sheet: Worksheet, range: string, validation: DataValidation) {
+  const { dataValidations } = sheet as unknown as {
+    dataValidations: { add(range: string, validation: DataValidation): void }
+  }
+  dataValidations.add(range, validation)
+}
+
 /** Headers, cell formats and drop-downs of the data sheet, which has no other content. */
 function writeColumns(workbook: Workbook, data: Worksheet, columns: readonly ColumnSpec<string>[]) {
   let lists: Worksheet | undefined
@@ -62,13 +73,13 @@ function writeColumns(workbook: Workbook, data: Worksheet, columns: readonly Col
     paint(header, column.requirement)
     data.getColumn(index + 1).width = Math.max(18, header.value.length + 4)
 
-    let dropDown: DataValidation | undefined
     if (column.options?.length) {
       // On their own sheet because Excel limits an inline list to 255 characters, and splits it at commas.
       lists ??= workbook.addWorksheet(LISTS_SHEET, { state: 'hidden' })
       const list = lists.getColumn(lists.columnCount + 1)
       list.values = [...column.options]
-      dropDown = {
+      const { letter } = data.getColumn(index + 1)
+      addValidation(data, `${letter}2:${letter}${MAX_IMPORT_ROWS + 1}`, {
         type: 'list',
         formulae: [`${LISTS_SHEET}!$${list.letter}$1:$${list.letter}$${column.options.length}`],
         allowBlank: true,
@@ -76,13 +87,11 @@ function writeColumns(workbook: Workbook, data: Worksheet, columns: readonly Col
         errorStyle: 'stop',
         errorTitle: 'Valor inválido',
         error: 'Escolha um valor da lista.',
-      }
+      })
     }
 
     for (let row = 2; row <= MAX_IMPORT_ROWS + 1; row++) {
-      const cell = data.getCell(row, index + 1)
-      cell.numFmt = column.format === 'date' ? 'dd/mm/yyyy' : '@'
-      if (dropDown) cell.dataValidation = dropDown
+      data.getCell(row, index + 1).numFmt = column.format === 'date' ? 'dd/mm/yyyy' : '@'
     }
   })
 }
