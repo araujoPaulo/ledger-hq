@@ -1,9 +1,19 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+// The production policy, read from the Caddy file that serves it so preview (and
+// therefore every e2e test) cannot drift from it.
+function productionCsp(): string {
+  const caddy = readFileSync(new URL('../../docker/app.caddy', import.meta.url), 'utf8')
+  const policy = /^\s*Content-Security-Policy "([^"]+)"/m.exec(caddy)?.[1]
+  if (!policy) throw new Error('Content-Security-Policy not found in docker/app.caddy')
+  return policy
+}
+
+export default defineConfig(({ isPreview }) => ({
   plugins: [
     react(),
     tailwindcss(),
@@ -133,5 +143,7 @@ export default defineConfig({
   preview: {
     port: 4173,
     proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: true } },
+    // Only when previewing: the image build (docker/Dockerfile.web) does not copy docker/app.caddy.
+    headers: isPreview ? { 'Content-Security-Policy': productionCsp() } : {},
   },
-})
+}))
