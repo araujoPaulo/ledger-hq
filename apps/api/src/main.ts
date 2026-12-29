@@ -13,7 +13,10 @@ async function bootstrap(): Promise<void> {
   app.useLogger(app.get(Logger))
   app.setGlobalPrefix('api/v1')
   app.use(cookieParser())
-  app.use(helmet())
+  // HSTS covers every port of a hostname, so it would break the plain-HTTP
+  // services that share this server's name. A max-age of 0, unlike leaving the
+  // header out, also clears the policy from browsers that already stored it.
+  app.use(helmet({ strictTransportSecurity: { maxAge: 0 } }))
   app.useGlobalFilters(new AppErrorFilter())
 
   await app.init()
